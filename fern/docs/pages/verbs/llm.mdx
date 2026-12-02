@@ -249,7 +249,7 @@ A minimum configuration — note that on its own this produces a **silent** call
 ```js
 session.llm({
   vendor: 'gptlive',
-  model: 'gpt-live-1-boulder-alpha',
+  model: 'gpt-live-1.1',
   auth: { apiKey: process.env.OPENAI_API_KEY },
   actionHook: '/final',
   eventHook: '/event',
@@ -273,7 +273,7 @@ A runnable version of this, with a greeting, a tool call and both delegation mod
 ### Model selection
 
 <ParamField path="model" type="string" required={false}>
-  GPT Live model name; defaults to `gpt-live-1-boulder-alpha`. Set it on the verb. It must **not** appear inside `session_update` at all — jambonz rejects the verb if it does, even if you set it in only that one place.
+  GPT Live model name; defaults to `gpt-live-1.1`. Set it on the verb. It must **not** appear inside `session_update` at all — jambonz rejects the verb if it does, even if you set it in only that one place.
 </ParamField>
 
 ### Audio format
