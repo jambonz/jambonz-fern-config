@@ -310,6 +310,9 @@ navigation:
           - page: Testing
             path: ./docs/pages/agent-studio/testing.mdx
             slug: testing
+          - page: Simulations
+            path: ./docs/pages/agent-studio/simulations.mdx
+            slug: simulations
           - page: Publishing and numbers
             path: ./docs/pages/agent-studio/publishing.mdx
             slug: publishing
