@@ -21,13 +21,15 @@ on.
 Analysis shares its key, token cap and terms with Tuning (the same key that powers Suggest in
 [Simulations](/agent-studio/simulations)). A workspace owner sets this up once in **Settings > Tuning**:
 
-1. **Turn on Tuning**.
-2. Add an **Anthropic API key**. Studio checks it with Anthropic when you save it and never shows it again.
-3. Accept the terms. Agents with Analysis turned on send each finished call's whole transcript, not masked, to
+1. **Turn on Tuning** and accept its terms. Agents with Analysis turned on send each finished call's whole transcript, not masked, to
    Anthropic. When the terms change, an owner must accept the updated terms before analysis runs again; until then,
    calls are skipped.
+2. Add an **Anthropic API key**. Studio checks it with Anthropic when you save it and never shows it again.
 
-Under **Monthly token cap**, an owner sets the most tokens analysis may use in a calendar month. Once it is reached,
+Analysis is available only on Studios where Tuning is enabled on the host. Elsewhere, no analysis runs, and Try and
+Rerun return a 403 error.
+
+Under **Monthly token cap**, an owner sets the most tokens analysis may use in a calendar month (UTC). It is the same number as Tuning's cap, but analysis is counted separately from Tuning. Once it is reached,
 calls are skipped until the next month. **Usage** shows **Analysis runs** and **Analysis tokens**.
 
 If Anthropic rejects the saved key, analysis pauses for every agent until the key is replaced. Removing the key, or
@@ -70,8 +72,9 @@ Add up to 20 fields to extract from each call.
 | **Description** | what the model should look for |
 | **Allowed values** | for **One of a list**: one to 20 values, each different |
 
-A value the model can't give for the type you chose is left out of **fields** and listed under **field_errors**
-instead.
+If the model gives a value that doesn't fit the type you chose, that field is `null` in **fields** and has an entry
+under **field_errors**. If the model doesn't find the field in the call, it is `null` with no error, and the card shows
+**Not found**.
 
 ### Which calls are analyzed
 
@@ -88,8 +91,9 @@ a draft are never analyzed either.
 
 ### Try it
 
-**Try on the latest call** runs the draft settings once on the agent's most recent call that has a transcript, usually
-in under 15 seconds. The result is not saved and nothing is sent to your webhook.
+**Try on the latest call** runs the draft settings once on the most recent call that has a transcript, looking only at the
+agent's 20 most recent calls in the last 30 days. It usually takes under 15 seconds. The result is not saved and
+nothing is sent to your webhook, but it is billed: its tokens count against the monthly cap and show in **Usage**.
 
 ## Read the result
 
@@ -104,7 +108,7 @@ setting requires.** A call whose analysis failed says **Analysis failed:** and t
 the workspace key.** or **Anthropic didn't respond after 4 tries.**
 
 **Rerun analysis** analyzes the call again, for example after you change a criterion. The new run replaces the old
-one; Studio does not keep a history of runs. A workspace can rerun up to 200 times a day.
+one; Studio does not keep a history of runs. A workspace can rerun up to 200 times a day (UTC).
 
 In the **Calls** list, the **Success** filter shows **Pass**, **Fail**, **Unknown** or **Not scored**, and the
 **Success** column shows each call's verdict.
