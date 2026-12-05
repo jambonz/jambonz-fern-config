@@ -313,6 +313,9 @@ navigation:
           - page: Simulations
             path: ./docs/pages/agent-studio/simulations.mdx
             slug: simulations
+          - page: Post-call analysis
+            path: ./docs/pages/agent-studio/post-call-analysis.mdx
+            slug: post-call-analysis
           - page: Publishing and numbers
             path: ./docs/pages/agent-studio/publishing.mdx
             slug: publishing
