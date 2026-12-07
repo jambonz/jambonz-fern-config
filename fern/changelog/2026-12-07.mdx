@@ -5,8 +5,7 @@ jambonz Commercial 11.1.17
 **11.1.17** adds LLM fallback chains to the agent verb, text-mode simulation sessions for agent
 applications, and two rules that let short caller replies ("yes", "stop") interrupt the agent under
 `interruptPrediction` barge-in. Warm transfers now play their confirm prompt and report why they
-failed. Recording servers run the new Go implementation of upload-recordings. The release removes
-publicly known seed credentials from older databases on upgrade.
+failed. Recording servers run the new Go implementation of upload-recordings. 
 
 #### New Features & Improvements
 
@@ -80,12 +79,36 @@ publicly known seed credentials from older databases on upgrade.
   `host:port` index unique.
 - **Recent calls** — the recent-calls view no longer asks Jaeger for the all-zero trace id.
 
+#### Self-hosting on AWS (CloudFormation)
+
+1. **Security groups by tier** — on medium and large, every rule between jambonz servers names
+   the security group of the tier that connects and the port, instead of the whole VPC range. On
+   large, the RTP servers no longer have a path to the database. Ports that no jambonz component
+   uses from another server are closed; anything of your own that relied on the VPC-wide rules
+   needs its own rule.
+1. **Non-admin database login** — on medium and large, the applications connect as `jambonz_app`,
+   with select, insert, update and delete on the `jambones` schema only. The master user is used
+   only by the web servers at boot, to create and migrate the schema.
+1. **Private subnets (large)** — `PrivateSubnets=true` runs every tier except SIP, RTP and the web
+   load balancer in private subnets behind a NAT gateway per availability zone. It requires
+   `WebServerDeployment=autoscaling-alb` and two more Elastic IPs for the NAT gateways.
+1. **Session Manager (large)** — `EnableSessionManager=true` gives access to the servers through
+   AWS Systems Manager, with no SSH port open.
+1. **Mini** — the pcap server (9080) and port 3000 are no longer reachable from outside the VPC.
+
 #### Upgrading
 
 The database upgrade for 11.1.17 deletes the known seed API keys described above, replaces the
 known webhook secret, and makes the `sbc_addresses` `host:port` index unique. Recording servers
 switch to upload-recordings 2.0, a Go implementation with the same package name, binary, flags
 and systemd unit as the 1.x service.
+
+**AWS CloudFormation stacks created before 11.1.17** need a manual step when you update them to
+the 11.1.17 medium or large template. The update switches the shared database password to the
+`jambonz_app` login at once, but servers launched before the update still use the master
+username, so any process that restarts on one of them fails to log in. Replace the web servers
+first (they create the login), then every other server, in one maintenance window. See
+"Database logins" in the medium and large READMEs.
 
 #### Component Versions
 
