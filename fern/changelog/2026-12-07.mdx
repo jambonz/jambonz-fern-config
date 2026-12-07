@@ -1,0 +1,107 @@
+<Card title="11.1.17" icon="regular crown" iconPosition="left">
+jambonz Commercial 11.1.17
+</Card>
+
+**11.1.17** adds LLM fallback chains to the agent verb, text-mode simulation sessions for agent
+applications, and two rules that let short caller replies ("yes", "stop") interrupt the agent under
+`interruptPrediction` barge-in. Warm transfers now play their confirm prompt and report why they
+failed. Recording servers run the new Go implementation of upload-recordings. The release removes
+publicly known seed credentials from older databases on upgrade.
+
+#### New Features & Improvements
+
+1. **LLM fallback** — the [agent](/verbs/verbs/agent) verb accepts `llm.fallback`, a list of
+   LLMs to switch to when the current one fails: invalid or expired key, out of credit, unknown
+   model, a rate limit or server error that persists after one quick retry, or no first token
+   within `fallbackTimeoutMs` (default 5000 ms, `0` turns it off). The conversation, system
+   prompt and tools carry over, and the call stays on the new LLM. An application's fallback LLM,
+   set in the portal, joins the end of the chain. Each switch raises an `LLM_FAILURE` alert and is
+   listed in the actionHook as `llm_fallback`. A fallback is not attempted once the LLM has
+   started speaking or after a barge-in.
+1. **Agent simulations** — `POST /Calls` with `to.type: "text"` runs an agent application as a
+   text session with no SIP leg or media. An LLM persona plays the caller, and a judge scores the
+   scenario at the end; results arrive as `sim_judge`, `sim_end` and `sim_error` agent events.
+   `transfer` and `dial` are simulated, and other media verbs are skipped.
+1. **Short answers interrupt a question** — with `bargeIn: {strategy: "interruptPrediction"}`,
+   a reply of up to four words starting with an answer word ("yes", "no", "correct", "sí", …)
+   spoken over a question of at most 20 words is taken as the caller's turn. On by default;
+   `JAMBONES_AGENT_QUESTION_ANSWER_MAX_WORDS` changes the limit and `0` turns it off.
+   `user_interruption` reports cause `question_answer`.
+1. **"Stop" and "wait" interrupt the agent** — under `interruptPrediction`, a reply of up to four
+   words starting with "stop", "wait", "hold on", "one moment" (or Spanish "espera", "un
+   momento", …) interrupts the agent and is taken as the caller's turn. `user_interruption`
+   reports cause `command_word`.
+1. **Listen end reason** — the [listen](/verbs/verbs/listen) actionHook now says why the stream
+   ended, so an application can tell a `transfer` or redirect that replaced the `listen` from the
+   stream ending on its own and avoid hanging up a call that is being transferred.
+1. **Transfer failure detail** — a failed warm [transfer](/verbs/verbs/transfer) sends
+   `transfer_error` to the actionHook naming the step that failed, and a declined confirm sends
+   `confirm_digits`. The actionHook also carries `sip_status` and `dial_call_sid` again.
+1. **Speechmatics on-premises** — a Speechmatics speech-to-text credential accepts `host:port`
+   and a TLS flag, for self-hosted Speechmatics servers.
+1. **Google streaming TTS models** — Google streaming text-to-speech now uses the configured
+   model, so Gemini voices work in streaming mode.
+1. **AWS Polly for agents** — the agent verb can speak with AWS Polly.
+1. **OpenAI and Gemini** — models from gpt-6 onward use the Responses API, and Gemini 3 tool
+   calls are supported. The default model for GPT Live is now `gpt-live-1.1`.
+1. **Accounts list** — the portal pages and searches the accounts list on the server instead of
+   loading every account, and an error for a realm that is already in use now names the realm.
+1. **Billing** (jambonz.cloud) — the trial card shows the account's real plan limits, and billing
+   address and tax ID are collected on the Stripe customer.
+
+#### Security Fixes
+
+- **Known seed credentials** — databases created before 10.1.0 carry a default-account API key
+  and an admin API key whose values are public, and the seed gave the default account a fixed
+  webhook secret. Upgrading to 11.1.17 deletes those keys and replaces the secret, logging each at
+  warn level; an application that used one of the keys needs a new one. New installs generate all
+  three randomly.
+
+#### Bug Fixes
+
+- **Warm transfer confirm prompt** — `confirm.prompt` was skipped, so the human heard silence and
+  the transfer ended `declined`. The prompt is now played (URL) or spoken (text), and `confirm`
+  also works with `callerPresent: true`.
+- **Transcription restarts** — at Google's 305-second stream limit, a `transcribe` on Google or
+  AWS restarted twice and sent the application a false ASR error. It now restarts once.
+- **Fallback transcription on two channels** — when the primary vendor failed while starting a
+  two-channel `transcribe`, the fallback vendor started only one channel, or the wrong one. Both
+  channels now move to the fallback vendor together.
+- **Agent turn-taking** — a final transcript that arrives after an ignored end-of-turn is now
+  answered, an idle end-of-turn before any words is remembered, and a reverted barge-in start no
+  longer misdates a later turn.
+- **Streaming TTS errors** — an error event from a streaming text-to-speech vendor is recorded,
+  not only an errored disconnect, and a failed stream setup is recorded.
+- **Dialogflow CES** — a barge-in from a CES session rotation is ignored when nothing is playing.
+- **WebSocket reconnect** — `session:new` no longer times out after a reconnect that happens
+  before its ack.
+- **SBC address keepalives** — on databases created before 10.2.1 and upgraded since, every SBC
+  keepalive added a row to `sbc_addresses`. The upgrade removes duplicates and makes the
+  `host:port` index unique.
+- **Recent calls** — the recent-calls view no longer asks Jaeger for the all-zero trace id.
+
+#### Upgrading
+
+The database upgrade for 11.1.17 deletes the known seed API keys described above, replaces the
+known webhook secret, and makes the `sbc_addresses` `host:port` index unique. Recording servers
+switch to upload-recordings 2.0, a Go implementation with the same package name, binary, flags
+and systemd unit as the 1.x service.
+
+#### Component Versions
+
+| Component | 11.1.16 | 11.1.17 |
+|---|---|---|
+| jambonz | 11.1.16 | **11.1.17** |
+| mediajam | 0.5.22 (0.5.23 on Azure and GCP) | **0.5.27** |
+| drachtio | 10.1.14 | **10.1.15** |
+| rtpengine | 14.1.1.8-jambonz15 | 14.1.1.8-jambonz15 |
+| jambonz OSS (sbc-*) | 0.9.15 | **0.9.17** |
+| upload-recordings | 1.9.3 | **2.0.5** |
+| monitoring-agent | 10.2.2 | **10.2.3** |
+| pcap-server | 1.0.5 | 1.0.5 |
+| heplify-server | 1.0.5 | 1.0.5 |
+
+#### Availability
+
+**self-hosted on AWS** - available now: CloudFormation templates and public AMIs for all nine
+server types in 30 regions, amd64 and arm64.
