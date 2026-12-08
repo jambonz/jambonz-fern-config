@@ -1,0 +1,267 @@
+---
+title: Jambonz Mini Debian runbook
+subtitle: Install jambonz mini on any Debian 12 host using our apt repository.
+---
+
+A self-contained, follow-along guide for installing **jambonz-mini**, the
+all-in-one single-host jambonz, from `.deb` packages. No prior jambonz knowledge
+assumed beyond basic Linux administration. (For multi-host deployments see the
+medium / large cluster runbooks.)
+
+## 1. What you are building
+
+One Debian host running the complete jambonz stack. Unlike the cluster layouts,
+**MySQL and Redis are installed locally** (pulled in as dependencies) — there is
+no external datastore and nothing to wire up between hosts.
+
+`jambonz-mini` pulls in, on a single box:
+
+| Area | Components |
+|------|-----------|
+| Datastores | MariaDB, Redis (local) |
+| SIP / media | drachtio (SBC tier + FS tier), rtpengine, mediajam |
+| Apps | api-server, webapp, public-apps, the SBC apps, feature-server, sidecars |
+| Web | nginx (portal + REST API) |
+| Monitoring | Grafana, InfluxDB, telegraf, the SIP-capture stack |
+
+The install is **self-configuring**: the package generates its own secrets, seeds
+the database, detects its IP, and starts everything. There is no `install.conf` to
+write for a mini — the only thing you set by hand is the portal domain (§6).
+
+---
+
+## 2. Prerequisites
+
+- **One host:** Debian 12 (**bookworm**), **amd64** or **arm64**.
+- **Sizing:** ~2 vCPU / 4 GB RAM and ~10 GB disk is a comfortable minimum
+  (MariaDB + Redis + mediajam + the Node apps all share the box).
+- **Networking:** a **single interface** with either a public IP on it, or a
+  private IP that is 1:1 NAT'd to a public one (see §5). For dual-interface or
+  any scaling, use the cluster packages instead.
+- **Root / sudo** and outbound internet access (to fetch packages).
+- **Firewall:** from the internet allow `80`/`443` (portal + API), `5060`
+  (SIP), and the RTP media range (`40000-60000/udp`). Lock everything else down.
+
+---
+
+## 3. Install
+
+### 3.1 Add the apt sources
+
+```bash
+sudo apt-get update -qq
+sudo apt-get install -y -qq curl ca-certificates gnupg
+sudo install -d /etc/apt/keyrings
+
+# jambonz packages (drachtio, mediajam, rtpengine, homer stack, upload-recordings)
+curl -fsSL https://jambonz-debian-packages.s3.us-east-2.amazonaws.com/jambonz.gpg \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/jambonz.gpg
+echo "deb [signed-by=/etc/apt/keyrings/jambonz.gpg] https://jambonz-debian-packages.s3.us-east-2.amazonaws.com/debian bookworm main" \
+  | sudo tee /etc/apt/sources.list.d/jambonz.list
+
+# InfluxData (telegraf)
+curl -fsSL https://repos.influxdata.com/influxdata-archive.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/influxdata.gpg
+echo "deb [signed-by=/etc/apt/keyrings/influxdata.gpg] https://repos.influxdata.com/debian stable main" \
+  | sudo tee /etc/apt/sources.list.d/influxdata.list
+
+# Node.js 22 (Debian ships 18)
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
+
+# Grafana (metrics dashboards)
+curl -fsSL https://apt.grafana.com/gpg.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
+echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" \
+  | sudo tee /etc/apt/sources.list.d/grafana.list
+
+sudo apt-get update
+```
+
+(MariaDB, Redis and nginx come from Debian's own repos — no extra source needed.)
+
+### 3.2 Install kernel headers, then jambonz-mini
+
+rtpengine's kernel module is built by DKMS, which needs kernel headers:
+
+```bash
+# cloud kernels use linux-headers-cloud-<arch>; standard kernels use -$(uname -r)
+sudo apt-get install -y "linux-headers-cloud-$(dpkg --print-architecture)" \
+  || sudo apt-get install -y "linux-headers-$(uname -r)"
+
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-mini
+```
+
+That's the whole install. apt resolves the full dependency tree and the
+`jambonz-mini` post-install then:
+
+- generates per-host secrets in `/var/lib/jambonz/secrets.env` (mode 600),
+- detects the host IP and writes `/var/lib/jambonz/host.env`,
+- waits for MariaDB, creates the `jambones` database, runs the schema + seed, and
+  applies any pending migrations,
+- enables and starts `jambonz-apps.target` and the stack services.
+
+---
+
+## 4. Verify
+
+```bash
+jambonz health                 # all components active
+systemctl --failed             # should be empty
+curl -sS http://127.0.0.1/        -o /dev/null -w 'portal:  %{http_code}\n'
+curl -sS http://127.0.0.1/api/v1/ -o /dev/null -w 'api:     %{http_code}\n'
+curl -sS http://127.0.0.1:3010/   -o /dev/null -w 'grafana: %{http_code}\n'
+lsmod | grep nft_rtpengine && echo "kernel-mode rtpengine OK" || echo "userspace mode (still functional)"
+```
+
+Confirm the schema seeded:
+
+```bash
+sudo mysql -e "USE jambones; SELECT version FROM schema_version;"
+```
+
+---
+
+## 5. IP addressing
+
+The mini auto-detects its addresses at startup: the **local** IP from the host's
+routing table and the **public** IP from the NIC (or, when the public IP isn't on
+the NIC, from `api.ipify.org`). drachtio and rtpengine then advertise the public
+IP to carriers while binding the local one. This covers the two single-interface
+cases out of the box:
+
+- **Single interface with a public IP on it** — detected directly.
+- **Single interface, private IP 1:1 NAT'd to a public IP** (e.g. an AWS Elastic
+  IP) — the public IP is discovered via ipify and advertised with `--external-ip`.
+
+If detection picks the wrong address (multi-homed host, an Elastic IP that isn't
+up yet at boot, or a corporate NAT ipify can't see through), pin them explicitly
+and restart:
+
+```bash
+sudo tee -a /var/lib/jambonz/host.env >/dev/null <<'EOF'
+DRACHTIO_LOCAL_IP=10.0.0.10
+DRACHTIO_PUBLIC_IP=203.0.113.10
+RTPENGINE_LOCAL_IP=10.0.0.10
+RTPENGINE_PUBLIC_IP=203.0.113.10
+EOF
+sudo systemctl restart drachtio rtpengine jambonz-apps.target
+```
+
+> A host with **two separate interfaces** (distinct private + public NICs) is a
+> cluster-style topology — use the **large** cluster's `jambonz-sbc-rtp` /
+> `jambonz-sbc-sip` packages (which support `JAMBONES_IP_MODE=dual`) rather than
+> the mini.
+
+---
+
+## 6. Configure the portal domain + TLS
+
+By default the portal is served on the host IP. To put it on a domain:
+
+**1. Create DNS A-records** pointing at the host's public IP (replace
+`example.com` with your domain):
+
+| Record | → |
+|--------|---|
+| `example.com` | host public IP |
+| `api.example.com` | host public IP |
+| `grafana.example.com` | host public IP |
+| `sip.example.com` | host public IP |
+
+**2. Configure the portal vhosts:**
+
+```bash
+sudo jambonz-configure-domain example.com
+```
+
+**3. Install certbot + the nginx plugin and issue certificates** (the package
+only *recommends* these, so on a minimal image they may not be present):
+
+```bash
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d example.com -d api.example.com -d grafana.example.com
+```
+
+(certbot prompts for your email the first time — TLS/account setup is external to
+the jambonz install.)
+
+**4. Log in.** Open `https://example.com/` and sign in with the default admin
+credentials; you'll be prompted to set a new password on first login:
+
+- **Username:** `admin`
+- **Password:** `admin`
+
+---
+
+## 7. Make a test call
+
+In the portal:
+
+1. Create an **Application** (e.g. a simple `say` webhook, or a sample app under
+   `public-apps`).
+2. Add a **Carrier** (SIP trunk) or a **SIP client credential** under your account.
+3. Register a softphone to the host's SIP address, or send a call from your
+   carrier, and route it to the application.
+
+Watch the call flow live:
+
+```bash
+sudo journalctl -fu jambonz-inbound -u jambonz-sbc-call-router -u jambonz-feature-server
+```
+
+The SIP ladder is also viewable in the portal's Recent Calls → PCAP (served from
+the local HOMER stack).
+
+---
+
+## 8. Troubleshooting
+
+**`jambonz health` shows a service `inactive`/`failed`.**
+Check its log: `sudo journalctl -u <unit> -n 50 --no-pager`. Node apps are
+`jambonz-<name>`; stack services use their own names (`drachtio`, `rtpengine`,
+`mediajam`, `mariadb`, `redis-server`, `grafana-server`, `influxdb`,
+`pcap-server`, `heplify-server`).
+
+**Portal/API returns `502` right after install.**
+api-server was mid-restart; wait ~5 s and retry. Persistent 502 →
+`sudo journalctl -u jambonz-api-server -n 50 --no-pager`.
+
+**Calls connect but no audio / one-way, or the far end sees the wrong media IP.**
+The advertised public IP is wrong — pin `RTPENGINE_PUBLIC_IP` (and
+`DRACHTIO_PUBLIC_IP`) per §5 and restart. Confirm active media with
+`rtpengine-ctl -ip 127.0.0.1 -port 9900 list`.
+
+**rtpengine is in userspace mode.**
+The kernel module didn't build for the running kernel. Ensure matching
+`linux-headers-*` are installed, then reboot (a newer kernel is often installed
+by the headers package); `jambonz-mini`'s post-install prints a reboot note when
+this happens.
+
+
+---
+
+## 9. Upgrading & removing
+
+**Upgrade:**
+
+```bash
+sudo apt-get update
+sudo apt-get upgrade jambonz-mini
+```
+
+Schema migrations run automatically in the post-install; existing data is
+preserved (the installer detects the `schema_version` table and skips the seed,
+running only migrations).
+
+**Remove:**
+
+```bash
+sudo apt-get purge jambonz-mini jambonz-common jambonz-monitoring-agent
+```
+
+`purge` removes config but **not** the `jambones` database. Drop it manually for a
+clean reset:
+
+```bash
+sudo mysql -e "DROP DATABASE jambones; DROP USER 'admin'@'%';"
+```
