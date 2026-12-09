@@ -87,8 +87,10 @@ when the operator of the jambonz system has turned this on:
 
 - an INVITE from the gateway is rejected with `503` and the header `X-Reason: Inbound gateway is inactive`
 - a SIP OPTIONS ping from the gateway is answered with `503`, but only when it is sent to your account's SIP realm
-  and no other carrier of the account has an active gateway for that IP; an OPTIONS ping sent to the jambonz IP
-  address is always answered with `200`
+  and no carrier of the account (or of its service provider) has its most specific gateway for that IP active; an OPTIONS
+  ping sent to the jambonz IP address is always answered with `200`. So a carrier can see `200` on OPTIONS while an
+  INVITE for a number on the inactive carrier gets `503`.
+- calls from a registration trunk carrier are not rejected while its registration is live
 
 When several gateways of a carrier cover the same source IP, the one with the most specific netmask decides.
 OPTIONS pings pick up a change at the next reload, about a minute by default.
