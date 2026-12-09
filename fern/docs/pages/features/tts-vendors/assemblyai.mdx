@@ -1,6 +1,6 @@
 ---
 title: AssemblyAI
-subtitle: AssemblyAI-TTS-1 voices, region, and session options.
+subtitle: AssemblyAI-TTS-1.1 voices, languages, region, and session options.
 ---
 
 AssemblyAI text-to-speech uses the same API key as AssemblyAI speech-to-text. In the portal, open the AssemblyAI speech credential and check **Use for text-to-speech**.
@@ -12,16 +12,25 @@ AssemblyAI text-to-speech uses the same API key as AssemblyAI speech-to-text. In
   "synthesizer": {
     "vendor": "assemblyai",
     "language": "english",
-    "voice": "aai-jane"
+    "voice": "aai-kyla"
   }
 }
 ```
 
 ## Voices and languages
 
-The model is `assemblyai-tts-1`. Set `language` to AssemblyAI's own language name: `english`, `spanish`, `german`, `italian`, `portuguese` or `french`. jambonz passes it to AssemblyAI unchanged, so a code such as `en-US` is rejected. Leave `language` out and the voice speaks its own language.
+The default model is `assemblyai-tts-1-1` (AssemblyAI-TTS-1.1). To use the older `assemblyai-tts-1`, set it as the credential's model or pass `model_id` in `synthesizer.options`. TTS-1 speaks only the first six languages below.
 
-The portal lists the built-in library voices (`aai-jane`, `aai-alba`, `aai-anna`, `aai-charles`, `aai-eve`, `aai-george`, `aai-jean`, `aai-mary`, `aai-michael`, `aai-paul`, `aai-vera`). Each one speaks all six languages. You can also use any `voice_id` from the [AssemblyAI voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices), or a voice you have cloned, as `voice`. This works with a slug or a UUID.
+Set `language` to AssemblyAI's own language name. jambonz passes it to AssemblyAI unchanged, so a code such as `en-US` is rejected. Leave `language` out and the voice speaks its own language.
+
+| Model | Languages |
+|---|---|
+| `assemblyai-tts-1-1` | `english`, `spanish`, `german`, `italian`, `portuguese`, `french`, `afrikaans`, `arabic`, `cantonese`, `catalan`, `chinese` (Mandarin), `danish`, `dutch`, `finnish`, `hebrew`, `hindi`, `japanese`, `korean`, `norwegian`, `romanian`, `russian`, `swedish`, `turkish`, `urdu`, `vietnamese` |
+| `assemblyai-tts-1` | `english`, `spanish`, `german`, `italian`, `portuguese`, `french` |
+
+The portal lists AssemblyAI's library voices for each language. Each language has a native voice (for example `aai-kyla` for English, `aai-kanon` for Japanese, `aai-hongbin` for Chinese). Each library voice speaks every language. You can also use any `voice_id` from the [AssemblyAI voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices), or a voice you have cloned, as `voice`. This works with a slug or a UUID. A voice recorded in one of the 19 newer languages only works on `assemblyai-tts-1-1`.
+
+AssemblyAI watermarks all TTS-1.1 audio. The watermark is inaudible and cannot be turned off.
 
 ## Options
 

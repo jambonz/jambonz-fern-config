@@ -176,7 +176,7 @@ subtitle: A **property** that can be used in verbs like [`gather`](./gather) and
       The version of the streaming API to use, `v2` or `v3`.
     </ParamField>
     <ParamField path="speechModel" type="string" required={false}>
-      AssemblyAI speech model to use for recognition (e.g., `u3-rt-pro`).
+      AssemblyAI speech model to use for recognition: `assemblyai-stt-3-7-realtime-agent` (voice agents), `assemblyai-stt-3-7-realtime` (live transcription) or `universal-3-6-pro`. Defaults to the model saved on the credential.
     </ParamField>
     <ParamField path="formatTurns" type="boolean" required={false}>
       Format each speaker turn. Default: `true`.
