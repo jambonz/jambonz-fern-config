@@ -98,10 +98,9 @@ INVITEs see a change at once; OPTIONS pings pick it up at the next reload, about
 
 <Note>
 Off by default. The INVITE check is not part of the open-source sbc-inbound. Set
-`JAMBONES_INBOUND_GATEWAY_INACTIVE` on **both** inbound and sbc-sip-sidecar on every SBC, then restart both:
-`log` only logs what would be rejected, `enforce` rejects. Gateways that were already marked inactive start being
-enforced, so run `log` first and check for "would be rejected" lines. Optional on sbc-sip-sidecar:
-`JAMBONES_INBOUND_GATEWAY_INACTIVE_REFRESH` (seconds between reloads from the database, default `60`).
+`JAMBONES_ENABLE_INACTIVE_GATEWAY_BLOCKING=true` on **both** inbound and sbc-sip-sidecar on every SBC, then restart
+both. Gateways that were already marked inactive are blocked at once, so review them before enabling. Optional on
+sbc-sip-sidecar: `JAMBONES_INACTIVE_GATEWAY_REFRESH` (seconds between reloads from the database, default `60`).
 An inactive gateway with a wide range (for example a `/8`) takes that whole range out of service; to stop accounts
 from saving wide ranges, set `JAMBONZ_MIN_GATEWAY_NETMASK` on the api-server.
 </Note>
