@@ -80,6 +80,26 @@ When you add an outbound sip gateway, you can specify either the far end IP addr
 When adding an inbound sip gateway, though, you must specify an IP address or CIDR range
 </Note>
 
+#### Taking an inbound gateway out of service
+
+Turning off **Active** on an inbound sip gateway can also take that IP or range out of service for inbound traffic,
+when the operator of the jambonz system has turned this on:
+
+- an INVITE from the gateway is rejected with `503` and the header `X-Reason: Inbound gateway is inactive`
+- a SIP OPTIONS ping from the gateway is answered with `503`, but only when it is sent to your account's SIP realm
+  and no other carrier of the account has an active gateway for that IP; an OPTIONS ping sent to the jambonz IP
+  address is always answered with `200`
+
+When several gateways of a carrier cover the same source IP, the one with the most specific netmask decides.
+OPTIONS pings pick up a change at the next reload, about a minute by default.
+
+<Note>
+Both checks are off by default. The INVITE check is not part of the open-source sbc-inbound. Set `JAMBONES_OPTIONS_GATEWAY_INACTIVE=enforce` on sbc-sip-sidecar
+for OPTIONS (`log` only logs what would be rejected). Optional: `JAMBONES_OPTIONS_GATEWAY_INACTIVE_STATUS`
+(the response status, default `503`) and `JAMBONES_OPTIONS_GATEWAY_INACTIVE_REFRESH` (seconds between reloads
+from the database, default `60`). These are read at startup; restart sbc-sip-sidecar after changing them.
+</Note>
+
 ### Auth trunks
 
 Some SIP trunking providers do not support whitelisting their static IPs.  In such cases, what they sometimes can 
