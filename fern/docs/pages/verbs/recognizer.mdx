@@ -224,7 +224,7 @@ subtitle: A **property** that can be used in verbs like [`gather`](./gather) and
       Specialised vocabulary: `medical-v1` or `veterinary-v1`.
     </ParamField>
     <ParamField path="agentContext" type="string" required={false}>
-      What the voice agent just said (up to 1750 characters), to help the model transcribe the caller's reply.
+      Context for the model (up to 1750 characters), such as the prompt the caller is answering. It is sent once when the STT session opens and is not updated on later turns, so it suits a single gather better than a multi-turn agent.
     </ParamField>
     <Note>
       For speaker labels, set the recognizer's `diarization: true` (and optionally `diarizationMaxSpeakers`, up to 10). Each turn then carries AssemblyAI's `speaker_label` in the vendor event.
