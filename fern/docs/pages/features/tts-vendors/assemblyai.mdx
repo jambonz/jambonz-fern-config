@@ -28,9 +28,9 @@ Set `language` to AssemblyAI's own language name. jambonz passes it to AssemblyA
 | `assemblyai-tts-1-1` | `english`, `spanish`, `german`, `italian`, `portuguese`, `french`, `afrikaans`, `arabic`, `cantonese`, `catalan`, `chinese` (Mandarin), `danish`, `dutch`, `finnish`, `hebrew`, `hindi`, `japanese`, `korean`, `norwegian`, `romanian`, `russian`, `swedish`, `turkish`, `urdu`, `vietnamese` |
 | `assemblyai-tts-1` | `english`, `spanish`, `german`, `italian`, `portuguese`, `french` |
 
-The portal lists AssemblyAI's library voices for each language. Each language has a native voice (for example `aai-kyla` for English, `aai-kanon` for Japanese, `aai-hongbin` for Chinese). Each library voice speaks every language. You can also use any `voice_id` from the [AssemblyAI voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices), or a voice you have cloned, as `voice`. This works with a slug or a UUID. A voice recorded in one of the 19 newer languages only works on `assemblyai-tts-1-1`.
+The portal lists AssemblyAI's library voices for each language. Each language has a native voice (for example `aai-kyla` for English, `aai-kanon` for Japanese, `aai-hongbin` for Chinese). AssemblyAI offers every library voice for every language. You can also use any `voice_id` from the [AssemblyAI voice catalog](https://www.assemblyai.com/dashboard/text-to-speech/voices), or a voice you have cloned, as `voice`. This works with a slug or a UUID. `assemblyai-tts-1` rejects most of the newer library voices (for example `aai-kanon`); the original voices (`aai-jane`, `aai-alba`, `aai-anna`, `aai-charles`, `aai-eve`, `aai-george`, `aai-jean`, `aai-mary`, `aai-michael`, `aai-paul`, `aai-vera`) work on both models.
 
-AssemblyAI watermarks all TTS-1.1 audio. The watermark is inaudible and cannot be turned off.
+AssemblyAI watermarks all TTS-1.1 audio. The watermark is inaudible.
 
 ## Options
 
