@@ -35,11 +35,11 @@ subtitle: A **property** that can be used in verbs like [`gather`](./gather) and
 </ParamField>
 
 <ParamField path="diarization" type="boolean" required={false}>
-  (Google) Enable speaker diarization.
+  (Google, AssemblyAI) Enable speaker diarization.
 </ParamField>
 
 <ParamField path="diarizationMaxSpeakers" type="number" required={false}>
-  (Google) Set the maximum speaker count.
+  (Google, AssemblyAI) Set the maximum speaker count.
 </ParamField>
 
 <ParamField path="diarizationMinSpeakers" type="number" required={false}>
@@ -176,7 +176,7 @@ subtitle: A **property** that can be used in verbs like [`gather`](./gather) and
       The version of the streaming API to use, `v2` or `v3`.
     </ParamField>
     <ParamField path="speechModel" type="string" required={false}>
-      AssemblyAI speech model to use for recognition (e.g., `u3-rt-pro`).
+      AssemblyAI speech model to use for recognition: `assemblyai-stt-3-7-realtime-agent` (voice agents), `assemblyai-stt-3-7-realtime` (live transcription) or `universal-3-6-pro`. Defaults to the model saved on the credential.
     </ParamField>
     <ParamField path="formatTurns" type="boolean" required={false}>
       Format each speaker turn. Default: `true`.
@@ -214,6 +214,21 @@ subtitle: A **property** that can be used in verbs like [`gather`](./gather) and
     <ParamField path="voiceFocus" type="string" required={false}>
       Isolate the primary voice and suppress background noise before transcription: `near-field` for phones and headsets, `far-field` for distant microphones. Default: off.
     </ParamField>
+    <ParamField path="mode" type="string" required={false}>
+      Trade accuracy against latency: `max_accuracy`, `balanced` or `min_latency`. Universal-3 Pro and 3.7 models only; AssemblyAI rejects it on the `universal-streaming` models.
+    </ParamField>
+    <ParamField path="interruptionDelay" type="number" required={false}>
+      Extra speech (milliseconds, 0–1000) required before AssemblyAI reports that the caller started speaking, so short noises do not barge in. Used by the `assemblyai-stt-3-7-realtime-agent` model.
+    </ParamField>
+    <ParamField path="domain" type="string" required={false}>
+      Specialised vocabulary: `medical-v1` or `veterinary-v1`.
+    </ParamField>
+    <ParamField path="agentContext" type="string" required={false}>
+      Context for the model (up to 1750 characters), such as the prompt the caller is answering. It is sent once when the STT session opens and is not updated on later turns, so it suits a single gather better than a multi-turn agent.
+    </ParamField>
+    <Note>
+      For speaker labels, set the recognizer's `diarization: true` (and optionally `diarizationMaxSpeakers`, up to 10). Each turn then carries AssemblyAI's `speaker_label` in the vendor event.
+    </Note>
   </Accordion>
 
   <Accordion title="awsOptions">
