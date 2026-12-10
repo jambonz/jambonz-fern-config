@@ -12,9 +12,10 @@ Google tuning is passed in `synthesizer.options`.
   "synthesizer": {
     "vendor": "google",
     "language": "en-US",
-    "voice": "your-gemini-voice-name",
+    "voice": "Kore",
     "options": {
-      "model": "gemini-2.5-flash-preview-tts",
+      "model": "gemini-3.8-flash-tts",
+      "location": "us",
       "prompt": "Say this in a warm, friendly tone."
     }
   }
@@ -26,7 +27,11 @@ Google tuning is passed in `synthesizer.options`.
 ### Gemini TTS
 
 <ParamField path="model" type="string" required={false}>
-  The model to use. When set, this enables Gemini TTS. Example: `gemini-2.5-flash-preview-tts`.
+  The model to use. When set, this enables Gemini TTS. Use `gemini-3.8-flash-tts` or `gemini-3.8-flash-lite-tts`.
+</ParamField>
+
+<ParamField path="location" type="string" required={false} default="global">
+  The Vertex AI region for Gemini 3.8 models, for example `us` or `eu`. A region close to your servers lowers the time to first audio.
 </ParamField>
 
 <ParamField path="apiMode" type="string" required={false}>
@@ -38,8 +43,22 @@ Google tuning is passed in `synthesizer.options`.
 </ParamField>
 
 <Note>
-These options apply to the `say` verb. Google TTS used by an [agent](/verbs/verbs/agent) over the streaming path uses only the voice and language.
+These options apply to the `say` verb. Google TTS used by an [agent](/verbs/verbs/agent) over the streaming path uses the voice, language, `model` and `location`, but not `prompt`.
 </Note>
+
+### Gemini 3.8 and Vertex AI
+
+Gemini 3.8 TTS models are served by Vertex AI, not by the Cloud Text-to-Speech API. The service account in your Google speech credential needs the `roles/aiplatform.user` role, and its project needs the Vertex AI API enabled.
+
+Google is retiring the older Gemini TTS models. Move to a 3.8 model before these dates:
+
+| Model | Retired |
+|---|---|
+| `gemini-2.5-flash-lite-preview-tts` | January 28, 2027 |
+| `gemini-3.1-flash-tts-preview` | February 28, 2027 |
+| `gemini-2.5-flash-preview-tts`, `gemini-2.5-pro-preview-tts`, `gemini-2.5-flash-tts`, `gemini-2.5-pro-tts` | June 15, 2027 |
+
+From January 28, 2027, new projects and projects with no calls in the previous 90 days can no longer use any of them.
 
 ## Streaming
 
