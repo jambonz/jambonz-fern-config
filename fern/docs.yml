@@ -520,8 +520,16 @@ navigation:
             path: ./docs/pages/self-hosting/oci.mdx
       - section: Bare metal / VPS
         contents:
-          - page: Debian package
+          - section: Debian packages
             path: ./docs/pages/self-hosting/debian-package.mdx
+            slug: debian-package
+            contents:
+              - page: jambonz mini
+                path: ./docs/pages/self-hosting/debian-mini.mdx
+              - page: Medium cluster
+                path: ./docs/pages/self-hosting/debian-medium.mdx
+              - page: Large cluster
+                path: ./docs/pages/self-hosting/debian-large.mdx
           - link: Agent Studio
             href: /agent-studio/self-hosting/overview
       - section: Kubernetes

@@ -1,12 +1,15 @@
 ---
-title: Jambonz Mini Debian runbook
-subtitle: Install jambonz mini on any Debian 12 host using our apt repository.
+title: jambonz mini
+subtitle: Install the whole jambonz stack on a single Debian 12 host.
 ---
 
-A self-contained, follow-along guide for installing **jambonz-mini**, the
-all-in-one single-host jambonz, from `.deb` packages. No prior jambonz knowledge
-assumed beyond basic Linux administration. (For multi-host deployments see the
-medium / large cluster runbooks.)
+This guide walks you through installing **jambonz-mini**, the all-in-one,
+single-host jambonz, from `.deb` packages. You don't need to know jambonz already,
+only basic Linux administration. For multi-host deployments, see the
+[medium](/self-hosting/bare-metal-vps/debian-package/medium-cluster) and
+[large](/self-hosting/bare-metal-vps/debian-package/large-cluster) cluster guides.
+For day-2 operations (the `jambonz` CLI, config files and upgrades), see the
+[Debian packages overview](/self-hosting/bare-metal-vps/debian-package).
 
 ## 1. What you are building
 
@@ -26,7 +29,7 @@ no external datastore and nothing to wire up between hosts.
 
 The install is **self-configuring**: the package generates its own secrets, seeds
 the database, detects its IP, and starts everything. There is no `install.conf` to
-write for a mini — the only thing you set by hand is the portal domain (§6).
+write for a mini — the only thing you set by hand is the portal domain ([step 6](#6-configure-the-portal-domain--tls)).
 
 ---
 
@@ -36,7 +39,7 @@ write for a mini — the only thing you set by hand is the portal domain (§6).
 - **Sizing:** ~2 vCPU / 4 GB RAM and ~10 GB disk is a comfortable minimum
   (MariaDB + Redis + mediajam + the Node apps all share the box).
 - **Networking:** a **single interface** with either a public IP on it, or a
-  private IP that is 1:1 NAT'd to a public one (see §5). For dual-interface or
+  private IP that is 1:1 NAT'd to a public one (see [IP addressing](#5-ip-addressing)). For dual-interface or
   any scaling, use the cluster packages instead.
 - **Root / sudo** and outbound internet access (to fetch packages).
 - **Firewall:** from the internet allow `80`/`443` (portal + API), `5060`
@@ -147,10 +150,12 @@ EOF
 sudo systemctl restart drachtio rtpengine jambonz-apps.target
 ```
 
-> A host with **two separate interfaces** (distinct private + public NICs) is a
-> cluster-style topology — use the **large** cluster's `jambonz-sbc-rtp` /
-> `jambonz-sbc-sip` packages (which support `JAMBONES_IP_MODE=dual`) rather than
-> the mini.
+<Note>
+A host with **two separate interfaces** (distinct private and public NICs) is a
+cluster-style layout. Use a [medium](/self-hosting/bare-metal-vps/debian-package/medium-cluster)
+or [large](/self-hosting/bare-metal-vps/debian-package/large-cluster) cluster, whose SBC
+packages support `JAMBONES_IP_MODE=dual`, rather than the mini.
+</Note>
 
 ---
 
@@ -228,7 +233,7 @@ api-server was mid-restart; wait ~5 s and retry. Persistent 502 →
 
 **Calls connect but no audio / one-way, or the far end sees the wrong media IP.**
 The advertised public IP is wrong — pin `RTPENGINE_PUBLIC_IP` (and
-`DRACHTIO_PUBLIC_IP`) per §5 and restart. Confirm active media with
+`DRACHTIO_PUBLIC_IP`) as shown in [IP addressing](#5-ip-addressing), and restart. Confirm active media with
 `rtpengine-ctl -ip 127.0.0.1 -port 9900 list`.
 
 **rtpengine is in userspace mode.**
@@ -245,8 +250,7 @@ this happens.
 **Upgrade:**
 
 ```bash
-sudo apt-get update
-sudo apt-get upgrade jambonz-mini
+sudo jambonz upgrade
 ```
 
 Schema migrations run automatically in the post-install; existing data is
@@ -265,3 +269,6 @@ clean reset:
 ```bash
 sudo mysql -e "DROP DATABASE jambones; DROP USER 'admin'@'%';"
 ```
+
+See the overview for [conffile prompts, rolling back](/self-hosting/bare-metal-vps/debian-package#upgrading)
+and the rest of day-2 operations.
