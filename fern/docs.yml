@@ -78,6 +78,8 @@ navigation:
             contents:
               - page: Creating carriers
                 path: ./docs/pages/get-started/carriers.mdx
+              - page: KAT Cloud (Korea)
+                path: ./docs/pages/get-started/carrier-kat-cloud.mdx
               - page: Creating phone numbers
                 path: ./docs/pages/get-started/phone-numbers.mdx
               - page: Creating speech credentials
