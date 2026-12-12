@@ -1,0 +1,43 @@
+---
+title: KAT Cloud (Korea)
+description: Connect KAT Cloud (Korea AI Telecom) 070 numbers to jambonz over TLS and SRTP using the predefined carrier.
+---
+
+[KAT Cloud](https://www.kat.co.kr) (Korea AI Telecom) is a Korean SIP trunking provider offering 070 numbers.
+jambonz includes KAT Cloud as a predefined carrier. This page shows how to connect the two sides.
+
+KAT Cloud only accepts encrypted calls: SIP over TLS on port 5061, with SRTP media.
+
+## What KAT Cloud needs from you
+
+Ask KAT Cloud to create a SIP trunk for your account that:
+
+- allows the jambonz SIP signaling IPs. For jambonz.cloud these are listed in the [Interoperability Spec](/guides/get-started/jambonz-cloud); for a self-hosted system, use the IPs shown under "Have your carriers whitelist our SIP signaling IPs" on the Add Carrier page.
+- sends inbound calls to your SIP realm (for example `mysubdomain.sip.jambonz.cloud`) on port 5061, over TLS with SRTP.
+
+KAT Cloud gives you a digest username and password. jambonz uses them to authenticate outbound calls.
+
+## Create the carrier in jambonz
+
+1. In the jambonz portal, go to **Carriers** and click **Add carrier**.
+2. Under **Select a predefined carrier**, choose **KAT Cloud (Korea)**. jambonz creates the carrier and opens it for editing.
+3. On the **Outbound & Registration** tab, replace the placeholder **Auth username** and **Password** with the digest credentials KAT Cloud gave you, then click **Save**.
+
+The predefined carrier is in jambonz 11.1.21 and later. On an older system, add the carrier without choosing a predefined one, enter the settings below and the digest credentials, then save.
+
+The predefined carrier already has these settings:
+
+| Setting | Value |
+|---|---|
+| Trunk type | IP trunk |
+| Inbound gateway | `3.37.24.71/32`, port 5061 |
+| Outbound gateway | `3.37.24.71`, port 5061, protocol `tls/srtp` |
+| E.164 syntax | on (jambonz sends `+82…`) |
+
+Then add your 070 numbers under **Phone Numbers** in E.164 format without the `+` (for example `827012345678`), using this carrier.
+
+## Notes
+
+- **OPTIONS pings.** KAT Cloud answers SIP OPTIONS with `200 OK` only when the request URI is its IP address, so the outbound gateway is the IP rather than a hostname. If you turn on **Send OPTIONS ping**, keep the gateway as the IP: jambonz stops using a gateway whose pings fail.
+- **Called number format.** With E.164 syntax on, jambonz sends the called number as `+82…`. KAT Cloud also accepts the Korean national format: dial `070…` with the leading 0. jambonz sends it unchanged, because E.164 syntax adds `+` only to numbers that do not start with 0.
+- **Inbound number format.** KAT Cloud delivers the called number to jambonz as `+82…`, and jambonz matches it to phone numbers entered without the `+`.
