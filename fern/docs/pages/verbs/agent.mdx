@@ -174,6 +174,8 @@ For a comprehensive guide on building voice AI agents with the agent verb, see [
 
 <ParamField path="mcpServers" type="array" required={false}>
   External MCP servers that provide tools to the LLM. The agent verb connects to each server at startup, discovers available tools, and makes them callable by the LLM. Each entry requires a `url` property and optionally `auth` and `roots`.
+
+  `auth` is an object of HTTP headers sent on every request to that MCP server: each key is a header name and each value is that header's value. For a bearer token use `auth: {"Authorization": "Bearer <token>"}`; for a server that expects a key in its own header, name that header, for example `auth: {"x-api-key": "<key>"}`. Put the headers directly in `auth`, not in a nested `headers` object.
 </ParamField>
 
 <ParamField path="noiseIsolation" type="string or object" required={false}>
