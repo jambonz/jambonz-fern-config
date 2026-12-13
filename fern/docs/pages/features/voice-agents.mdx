@@ -495,18 +495,20 @@ session
 
 A caller can simply ask "what football matches are on right now?" and the LLM will use the tools discovered from the MCP server to fetch real-time data — no need to define tool schemas in `llmOptions.tools`.
 
-If an MCP server requires authentication:
+If an MCP server requires authentication, put the HTTP headers it expects in `auth`. Every key in `auth` is sent as a header, with its value, on every request to that server, so a bearer token looks like this:
 
 ```json
 {
   "mcpServers": [
     {
-      "url": "https://mcp.tavily.com/mcp/?tavilyApiKey=your-key",
-      "auth": { "apiKey": "your-key" }
+      "url": "https://mcp.example.com/mcp",
+      "auth": { "Authorization": "Bearer your-token" }
     }
   ]
 }
 ```
+
+A server that takes its key in a header of its own gets that header instead, for example `"auth": { "x-api-key": "your-key" }`. Put the headers directly in `auth`, not in a nested `headers` object.
 
 **Tool dispatch priority**: When the LLM requests a tool call, MCP servers are checked first. If the tool name matches one discovered from an MCP server, the call is dispatched there. Otherwise, it falls through to the `toolHook` webhook. You can use both together.
 
