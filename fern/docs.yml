@@ -112,6 +112,8 @@ navigation:
                 path: ./docs/pages/features/llm-vendors/groq.mdx
               - page: HuggingFace
                 path: ./docs/pages/features/llm-vendors/huggingface.mdx
+              - page: Meta (Muse)
+                path: ./docs/pages/features/llm-vendors/meta.mdx
               - page: Moonshot (Kimi)
                 path: ./docs/pages/features/llm-vendors/moonshot.mdx
               - page: OpenAI
@@ -703,6 +705,9 @@ redirects:
     permanent: true
   - source: "/guides/features/bring-your-own-llm/openrouter"
     destination: "/guides/features/bring-your-own-llm/open-router"
+    permanent: true
+  - source: "/guides/features/bring-your-own-llm/meta"
+    destination: "/guides/features/bring-your-own-llm/meta-muse"
     permanent: true
   - source: "/guides/features/bring-your-own-llm/moonshot"
     destination: "/guides/features/bring-your-own-llm/moonshot-kimi"
