@@ -1,0 +1,382 @@
+---
+title: Medium cluster
+subtitle: Install a medium jambonz cluster (web, feature-server and SBC hosts) on Debian 12.
+---
+
+This guide walks you through installing a **medium** jambonz cluster from `.deb`
+packages. You don't need to know jambonz already, only basic Linux administration.
+For how medium compares with the mini and large layouts, and for day-2 operations,
+see the [Debian packages overview](/self-hosting/bare-metal-vps/debian-package).
+
+---
+
+## 1. What you are building
+
+A medium cluster spreads jambonz across dedicated hosts. **MySQL and Redis are
+external / managed** — there is no database package; every host connects out to
+them.
+
+| Host | Package | Role |
+|------|---------|------|
+| **db** | *(none — MySQL + Redis)* | shared datastore (managed, or the [throwaway test host](/self-hosting/bare-metal-vps/debian-package#throwaway-test-database-host)) |
+| **web** | `jambonz-web-monitoring` | portal, REST API, Grafana, InfluxDB, HOMER/SIP-capture |
+| **fs** | `jambonz-feature-server` | call processing (feature-server + mediajam + drachtio) |
+| **sbc** | `jambonz-sbc-all` | session border controller (SIP + RTP: drachtio + rtpengine) |
+| **rec** *(optional)* | `jambonz-recording` | call-recording uploader |
+
+---
+
+## 2. Prerequisites
+
+- **Hosts:** Debian 12 (**bookworm**), **amd64**. One per role above. A host
+  needs ~2 vCPU / 4 GB to be comfortable; the `web` host a bit more.
+- **Root / sudo** on each host, and outbound internet access (to fetch packages).
+- **External MySQL (MariaDB 10.11+ / MySQL 8) and Redis**, reachable from the
+  other hosts. If you don't have managed ones, the overview has a
+  [throwaway test host](/self-hosting/bare-metal-vps/debian-package#throwaway-test-database-host) you can use for testing.
+
+### 2.1 Choose a networking method
+
+Pick one [networking method](/self-hosting/bare-metal-vps/debian-package#networking-methods) for the **whole** cluster:
+`dual` (separate private and public NICs), `nat` (a private NIC with a public IP
+mapped to it from outside) or `public` (one public interface and no private
+subnet). You set it once, as `JAMBONES_IP_MODE`, when you
+[generate the cluster config](#3-generate-the-cluster-config-file). In a medium
+cluster only the `sbc` host faces the internet.
+
+### 2.2 Firewall
+
+Open these ports **between the cluster hosts** (restrict each to the other hosts'
+addresses — on `dual`/`nat` that is the private subnet):
+
+- MySQL `3306` + Redis `6379` → the `db` host
+- InfluxDB `8086` + HEP `9060` → the `web` host (monitoring runs there)
+- feature-server control API `3000/tcp` → the `fs` host, from the `web` host
+  (api-server places calls on it)
+- recordings WebSocket `3017/tcp` → the `web` host (or a dedicated recording
+  host, see [Recording](#44-recording--runs-on-the-web-host-by-default)), from the `fs` host
+- **RTP media between the `sbc` and `fs` hosts** (rtpengine ↔ the feature-server
+  media) — note the two ends use different port ranges: `40000-60000/udp` → the
+  `sbc` host (rtpengine) from `fs`, and `16000-32000/udp` → the `fs` host
+  (mediajam) from `sbc`
+
+From the **internet**, open SIP `5060` and the external RTP media range to the
+**`sbc`** host's public IP only. Lock everything else down.
+
+> **Using the `public` method?** There is no private subnet isolating the
+> inter-host ports above — every one of them is exposed on a public interface
+> unless you lock it down. Add firewall rules that restrict each inter-host port
+> (MySQL, Redis, InfluxDB/HEP, `3000`, `3017`, and the RTP media ranges —
+> `40000-60000/udp` to `sbc`, `16000-32000/udp` to `fs`) to the specific public
+> IPs of the other cluster hosts, or your datastore and control APIs are open to
+> the world.
+
+### 2.3 Database host
+
+Provide an empty MySQL database called `jambones`, a user called `admin` with
+`ALL PRIVILEGES` on it, and a Redis instance every host can reach. The
+[external database requirements](/self-hosting/bare-metal-vps/debian-package#external-database-for-clusters) have the details. If you don't have a
+managed database, use the [throwaway test host](/self-hosting/bare-metal-vps/debian-package#throwaway-test-database-host).
+You'll give the DB host IP and the `admin` password to the generator in the next
+step. The **web** host creates and seeds the schema when you install it.
+
+---
+
+## 3. Generate the cluster config file
+
+The whole cluster is driven by a **single `install.conf`** — one file with all the
+shared config and secrets. You generate it **once** on your laptop, then copy the
+same file to every host ([step 4](#4-install-the-hosts)). You don't hand-write it or invent secrets: the
+generator script prompts for the few per-cluster values and auto-generates all the
+secrets.
+
+First note your host IPs (the script will ask for them):
+
+| Key | Your value | Notes |
+|-----|-----------|-------|
+| DB host | ________ | MySQL + Redis (private IP) |
+| web host | ________ | web / monitoring (private IP; public for the portal) |
+| recording host | ________ | *(optional)* jambonz-recording (private IP) |
+| subnet CIDR | ________ | e.g. `10.0.0.0/24` — the shared private subnet |
+| DB password | ________ | password of the external DB user `admin` on database `jambones` |
+
+(The feature-server and sbc hosts don't appear here — they need no per-host value
+in the file; each host auto-detects its own IP at install time. The generator asks
+for an optional **dedicated** recording host; leave it blank to run the recording
+uploader on the web host (the default, see [Recording](#44-recording--runs-on-the-web-host-by-default)), or give its IP to offload
+recording to its own box.)
+
+Then download the generator to your laptop and run it. You can also use the
+[download button on the overview](/self-hosting/bare-metal-vps/debian-package#download-the-generator).
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/jambonz/jambonz-fern-config/main/fern/docs/assets/scripts/make-cluster-conf.sh
+chmod +x make-cluster-conf.sh
+./make-cluster-conf.sh            # answer the prompts; choose the "medium" topology
+# → writes ./install.conf (mode 600) with all config + generated secrets
+```
+
+In a medium cluster the web + monitoring tiers share one host, so everything
+(API, InfluxDB, HOMER, Grafana) points at the web host, and the combined SBC uses
+its own local rtpengine. Every host reads the same file; each package applies only
+the keys for its role. Keep `install.conf` safe — it contains your secrets.
+
+The generator also asks for the **IP mode** (written as `JAMBONES_IP_MODE`), which
+tells the SBC how to address carriers. Use the method you chose in
+[Choose a networking method](#21-choose-a-networking-method). The overview's
+[networking methods](/self-hosting/bare-metal-vps/debian-package#networking-methods) table explains each one.
+
+---
+
+## 4. Install the hosts
+
+Do the common setup on every host, copy the `install.conf` from [step 3](#3-generate-the-cluster-config-file) to each, then
+install the role packages in order: **web → fs → sbc → rec** (web first — it seeds
+the database).
+
+### 4.0 Common setup — run on EVERY jambonz host (web, fs, sbc, rec)
+
+```bash
+sudo apt-get update -qq
+sudo apt-get install -y -qq curl ca-certificates gnupg
+sudo install -d /etc/apt/keyrings
+
+# jambonz components (drachtio, mediajam, rtpengine, homer stack, upload-recordings)
+curl -fsSL https://jambonz-debian-packages.s3.us-east-2.amazonaws.com/jambonz.gpg \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/jambonz.gpg
+echo "deb [signed-by=/etc/apt/keyrings/jambonz.gpg] https://jambonz-debian-packages.s3.us-east-2.amazonaws.com/debian bookworm main" \
+  | sudo tee /etc/apt/sources.list.d/jambonz.list
+
+# InfluxData (telegraf everywhere; influxdb on the web/monitoring host)
+curl -fsSL https://repos.influxdata.com/influxdata-archive.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/influxdata.gpg
+echo "deb [signed-by=/etc/apt/keyrings/influxdata.gpg] https://repos.influxdata.com/debian stable main" \
+  | sudo tee /etc/apt/sources.list.d/influxdata.list
+
+# Node.js 22 (Debian ships 18)
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
+
+# Grafana (only needed on the web/monitoring host, harmless elsewhere)
+curl -fsSL https://apt.grafana.com/gpg.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
+echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" \
+  | sudo tee /etc/apt/sources.list.d/grafana.list
+
+sudo apt-get update
+sudo apt-get install -y jambonz-common       # provides /etc/jambonz + the configure wizard
+```
+
+This installs `jambonz-common` on every host, which provides `/etc/jambonz` (where
+the `install.conf` from [step 3](#3-generate-the-cluster-config-file) goes) and the `jambonz-configure` wizard that each role
+package's post-install runs.
+
+### 4.0b Create `install.conf` on every host
+
+On each host, create `/etc/jambonz/install.conf` and paste in the contents of the
+single file you generated in [step 3](#3-generate-the-cluster-config-file):
+
+```bash
+sudo vi /etc/jambonz/install.conf
+```
+
+Or copy it from your laptop to every host in one go (the generator prints this loop with your IPs filled in):
+
+```bash
+for h in <web-ip> <fs-ip> <sbc-ip>; do
+  scp install.conf root@$h:/etc/jambonz/install.conf
+done
+```
+
+Paste the **same** content on every host — it is identical everywhere; don't
+change it per host. Each host auto-detects its own IP, and each role package
+applies only the keys it needs.
+
+---
+
+### 4.1 Web + Monitoring host  — do this first  → `jambonz-web-monitoring`
+
+With `install.conf` already in place, just install:
+
+```bash
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-web-monitoring
+jambonz health
+curl -sS http://127.0.0.1/api/v1/ -o /dev/null -w 'api: %{http_code}\n'   # 200/404 = up
+```
+
+Seeds the external database and brings up api-server + webapp + nginx + Grafana +
+InfluxDB + the HOMER stack. If you set `JAMBONES_PORTAL_DOMAIN` in `install.conf`,
+the portal nginx vhosts are configured now (you still create DNS + run certbot in
+[step 5](#5-configure-the-portal-domain--tls)); leave it blank to serve on the host IP and add a domain later.
+
+---
+
+### 4.2 Feature-server host  → `jambonz-feature-server`
+
+```bash
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-feature-server
+jambonz health
+```
+
+Runs a co-located drachtio (feature-server mode, private IP, 5060/9022) and
+mediajam — all configured automatically.
+
+---
+
+### 4.3 SBC host  → `jambonz-sbc-all`  — needs kernel headers
+
+The SBC builds the rtpengine kernel module, so install kernel headers **first**:
+
+```bash
+sudo apt-get install -y "linux-headers-$(uname -r)" || sudo apt-get install -y linux-headers-amd64
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-sbc-all
+jambonz health
+lsmod | grep nft_rtpengine && echo "kernel-mode rtpengine OK" || echo "userspace mode (still functional)"
+```
+
+The combined SBC uses its own local rtpengine. It auto-detects its private +
+public IPs and configures drachtio accordingly (binds both on a bare-metal/on-NIC
+public IP; uses `--external-ip` behind 1:1 NAT). If your public IP is **not** on
+the host's NIC (e.g. an AWS Elastic IP), add `DRACHTIO_PUBLIC_IP=<your-public-ip>`
+to `install.conf` and re-run `sudo jambonz-configure --role sbc-sip`.
+
+---
+
+### 4.4 Recording  — runs on the web host by default
+
+**Call recording needs no extra host.** The `upload_recordings` daemon ships with
+`jambonz-web` and is already running on your web host (port `:3017`); it receives
+the recording WebSocket stream from the feature-server and uploads audio to the
+object store you configure per-account in the portal (bucket credentials are
+stored encrypted in the DB and decrypted with the shared `ENCRYPTION_SECRET`).
+The generator sets `JAMBONZ_RECORD_WS_BASE_URL=ws://<WEB_IP>:3017` in
+`install.conf`, so the feature-server already points at the web host.
+
+To use it: in the portal, enable recording on an account/application and set the
+object-storage bucket + credentials. Confirm the daemon on the web host:
+
+```bash
+sudo ss -tnlp '( sport = :3017 )'   # upload_recordings listening on the web host
+```
+
+**Optional — offload to a dedicated recording host.** Only needed if recording
+volume warrants its own box. Give the generator a dedicated recording-host IP in
+[step 3](#3-generate-the-cluster-config-file) (so `install.conf` carries `JAMBONZ_RECORD_WS_BASE_URL=ws://<REC_IP>:3017`),
+then install the package on that host — the shared `install.conf` already carries
+everything it needs (`JAMBONES_MYSQL_*`, `ENCRYPTION_SECRET`,
+`JAMBONZ_RECORD_WS_PASSWORD`):
+
+```bash
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-recording
+jambonz health
+sudo ss -tnlp '( sport = :3017 )'   # daemon listening
+```
+
+With a dedicated host the feature-server points at it automatically; re-run
+`sudo jambonz-configure --role feature-server` on the fs host if you add the
+recording host after the fs was already configured.
+
+---
+
+## 5. Configure the portal domain + TLS
+
+If you set `JAMBONES_PORTAL_DOMAIN` in the web host's `install.conf` ([step 4.1](#41-web--monitoring-host--do-this-first---jambonz-web-monitoring)), the
+portal nginx vhosts were **already configured during install** — you just need
+DNS and TLS below. (If you left it blank, run `sudo jambonz-configure-domain
+example.com` on the web host now to write them.) All steps run on the **web** host.
+
+**1. Create DNS A-records** pointing at the right hosts (replace
+`example.com` with your domain):
+
+| Record | → host |
+|--------|--------|
+| `example.com` | web (`WEB_IP` public) |
+| `api.example.com` | web |
+| `grafana.example.com` | web (monitoring tier) |
+| `sip.example.com` | **sbc** public IP |
+
+**2. Install certbot + the nginx plugin** (the package only *recommends* these,
+so on a minimal image they may not be present):
+
+```bash
+sudo apt-get install -y certbot python3-certbot-nginx
+```
+
+**3. Issue the TLS certificates:**
+
+```bash
+sudo certbot --nginx
+```
+
+certbot reads the server names from the nginx config and prompts you to pick the
+hostnames to issue for.
+
+**4. Log in.** Open `https://example.com/`, log in with the default admin
+credentials, and you'll be prompted to set a new password on first login:
+
+- **Username:** `admin`
+- **Password:** `admin`
+
+---
+
+## 6. Make a test call
+
+In the portal:
+
+1. Create an **Application** (e.g. a simple `say` webhook, or point at a sample
+   app under `public-apps`).
+2. Add a **Carrier** (SIP trunk) or a **SIP client credential** under your account.
+3. Register a softphone (Linphone/Zoiper) to the **sbc public IP**, or send a
+   call from your carrier, and route it to the application.
+
+Watch the call flow live:
+
+```bash
+# on sbc:
+sudo journalctl -fu jambonz-inbound -u jambonz-sbc-call-router
+# on fs:
+sudo journalctl -fu jambonz-feature-server
+```
+
+You should see the INVITE arrive at the SBC, get routed to the feature-server
+(`FS_IP`), and the application execute. The SIP ladder is also viewable in the
+portal's Recent Calls → PCAP (served from HOMER on the web host).
+
+---
+
+## 7. Troubleshooting
+
+**`jambonz health` shows a service `inactive`/`failed` on a host.**
+Check its log: `sudo journalctl -u <unit> -n 50 --no-pager`. Node apps are
+`jambonz-<name>`; stack services use their own names (`drachtio`, `rtpengine`,
+`mediajam`, …).
+
+**Node apps crash-loop with `ER_HOST_IS_BLOCKED` from MySQL.**
+MariaDB blocked the host after too many aborted connections (usually the result
+of an earlier crash loop). On the **db** host:
+`sudo mariadb -e "FLUSH HOSTS;"`. For a test cluster you can also raise the
+threshold: `sudo mariadb -e "SET GLOBAL max_connect_errors=100000;"`.
+
+**Portal/API returns `502` right after install.**
+api-server was mid-restart; wait ~5 s and retry. Persistent 502 →
+`sudo journalctl -u jambonz-api-server -n 50 --no-pager`.
+
+**SBC drachtio won't start.**
+`sudo tail -n 30 /var/log/drachtio/drachtio.log`. A licensing FATAL means the
+MySQL/Redis values in `install.conf` are wrong or the DB is unreachable — fix
+them and re-run `sudo jambonz-configure --role sbc-sip`.
+
+**Feature-server advertises a public IP instead of the private one.**
+Confirm `JAMBONES_NETWORK_CIDR` in `install.conf` matches the private subnet, then
+re-run `sudo jambonz-configure --role feature-server`.
+
+**Metrics missing from Grafana for fs/sbc.**
+Those hosts' telegraf points at the web host's InfluxDB automatically
+(`JAMBONES_INFLUX_URL`); confirm `JAMBONES_TIME_SERIES_HOST` is the web host and
+that `8086/tcp` is open from the subnet to the web host.
+
+**Change any value later.** Edit `/etc/jambonz/install.conf` and re-run
+`sudo jambonz-configure --role <role>` on that host (it rewrites only what changed
+and restarts the affected services).
+
+For upgrades, rollback and the rest of day-2 operations, see the
+[Debian packages overview](/self-hosting/bare-metal-vps/debian-package#upgrading).

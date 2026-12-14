@@ -1,218 +1,214 @@
 ---
-title: Debian package
-subtitle: Install jambonz mini on any Debian 12 host using our apt repository.
+title: Debian packages
+subtitle: Install jambonz on Debian 12 hosts from our apt repository, as a single host or a multi-host cluster.
 ---
 
-For bare metal, any VPS provider (Hetzner, Vultr, DigitalOcean, Linode, OVH, on-prem, etc.), or an existing Debian 12 host, jambonz publishes a `.deb` package that installs the whole single-host stack from `apt`. This is the simplest deployment path when you're not on AWS / Azure / GCP / OCI and don't want to use one of the prebuilt images.
+jambonz publishes `.deb` packages you can use on bare metal, on any VPS provider (Hetzner, Vultr, DigitalOcean, Linode, OVH and others), or on Debian 12 hosts you already run. Use them if you're not deploying to AWS, Azure, GCP or OCI, or if you'd rather not use one of the prebuilt images.
 
-<Note>
-This guide installs the **jambonz mini** all-in-one deployment (every component on a single host). Multi-host topologies — separate SBC, feature-server, web, and monitoring tiers — currently still require the cloud-image guides (AWS, Azure, GCP, OCI). Multi-host Debian packages are in development.
-</Note>
+There are three deployment sizes. All three use the same apt repository, the same `jambonz` CLI and the same upgrade path. They differ in how many hosts you run and which package each host gets.
 
-## Prerequisites
+## Choosing a deployment
 
-- Debian 12 (bookworm), amd64 or arm64
-- `sudo` access
-- At least **4 vCPU**, **8 GB RAM**, **100 GB disk**
-- Public IPv4 address
-- Network rules / firewall configured to allow the ports below
+| | **Mini** | **Medium** | **Large** |
+|---|---|---|---|
+| **Hosts** | 1 | 3 (web, fs, sbc) + database | 5 (web, monitoring, fs, sbc-sip, sbc-rtp) + database |
+| **Packages** | `jambonz-mini` | `jambonz-web-monitoring`, `jambonz-feature-server`, `jambonz-sbc-all` | `jambonz-web`, `jambonz-monitoring`, `jambonz-feature-server`, `jambonz-sbc-sip`, `jambonz-sbc-rtp` |
+| **MySQL + Redis** | Installed locally | External (managed or your own) | External (managed or your own) |
+| **Configuration** | Configures itself | One shared `install.conf` | One shared `install.conf` |
+| **Architecture** | amd64, arm64 | amd64 | amd64 |
+| **Networking** | Single interface (public IP, or 1:1 NAT) | `dual`, `nat` or `public` | `dual`, `nat` or `public` |
+| **Scaling** | Vertical only | Add feature-servers | Scale each tier on its own (feature-servers, SBC pairs) |
+| **Good for** | Labs, development, small production, edge installs | Production that needs feature-servers off the SBC | High-volume production, separate SIP and media tiers |
 
-### Required open ports
+Medium and large clusters can each add an optional host running `jambonz-recording`, to take call-recording uploads off the web host.
 
-| Service | Ports |
+<Cards>
+  <Card title="Mini" icon="fa-solid fa-server" href="/self-hosting/bare-metal-vps/debian-package/jambonz-mini">
+    The whole stack on one Debian host.
+  </Card>
+  <Card title="Medium cluster" icon="fa-solid fa-layer-group" href="/self-hosting/bare-metal-vps/debian-package/medium-cluster">
+    Separate web, feature-server and SBC hosts, with an external database.
+  </Card>
+  <Card title="Large cluster" icon="fa-solid fa-sitemap" href="/self-hosting/bare-metal-vps/debian-package/large-cluster">
+    A host for every tier, with SIP and RTP split apart so each scales on its own.
+  </Card>
+</Cards>
+
+## Requirements
+
+- Debian 12 (**bookworm**) on every host.
+- `sudo` access on every host, and outbound internet access to reach the apt repositories.
+- A DNS name you control for the portal (see [Portal DNS name](#portal-dns-name)).
+
+Every deployment uses the same four apt sources: the jambonz repository plus InfluxData (telegraf), NodeSource (Node.js 22, since Debian ships 18) and Grafana. Each install guide gives the exact commands. MariaDB, Redis and nginx come from Debian's own repositories.
+
+## Portal DNS name
+
+<Warning>
+Decide on the portal's DNS name (for example `example.com`) before you install. jambonz uses it for nginx routing and certbot TLS, and your software license is keyed to it.
+</Warning>
+
+Create these A records:
+
+| Record | Points at |
 |---|---|
-| SIP | `5060/udp`, `5060/tcp`, `5061/tcp`, `8443/tcp` |
-| HTTP / HTTPS | `80/tcp`, `443/tcp` |
-| RTP media | `40000–60000/udp` |
+| `example.com` | The host that runs the portal (the mini host, or the web host in a cluster) |
+| `api.example.com` | Same as above |
+| `grafana.example.com` | Same as above. In a large cluster the web host proxies Grafana to the monitoring host. |
+| `sip.example.com` | The public IP of the host that faces SIP traffic (the mini host, `sbc` or `sbc-sip`) |
 
-How you open these depends on your provider — security groups on a cloud VPS, an OS-level firewall (`ufw`, `nftables`) on bare metal, or a hardware firewall in front. Consult your provider's documentation.
+You can create the records before or after you install, but they have to exist before you request certificates with certbot. Each install guide shows how to configure the domain and issue certificates.
 
-## Add the apt sources
+## Networking methods
 
-Four apt sources are required: the jambonz repository itself, plus three upstream sources that ship dependencies Debian doesn't include directly.
+A mini host has a single network interface. Its public IP is either on that interface or mapped to it 1:1 by NAT, and the host detects its own addresses.
+
+A cluster has to know how its hosts address each other and how the SBC reaches carriers. Pick one method for the whole cluster. You set it once, as `JAMBONES_IP_MODE`, when you [generate the cluster config](#cluster-configuration):
+
+| Mode | Layout | Example |
+|---|---|---|
+| `dual` | Every host has two NICs: a private IP for traffic between hosts and a separate public IP. The SBC hosts face the internet on their public NICs. | Hetzner Cloud |
+| `nat` | Every host has one private NIC, and the cloud maps a public IP to it from outside. Traffic between hosts uses the private IPs, and the SBC advertises its mapped public IP (found with ipify, or set `JAMBONES_PUBLIC_IP` per host). | AWS Elastic IP, other 1:1 NAT |
+| `public` | Every host has a single interface holding a public IP, and there's no private subnet. All traffic, including traffic between hosts, crosses the public interfaces. | Bare-metal hosts with no private network |
+| `auto` | Each host detects its own layout (the default). | |
+
+`dual` and `nat` both give you a private network that keeps traffic between hosts isolated, so use one of them if your provider supports it.
+
+<Warning>
+**With `public` mode, every port between hosts is exposed on a public interface.** Restrict each port that hosts use to talk to each other to the specific public IPs of the other cluster hosts. If you don't, the datastore and the control APIs are open to the internet. The subnet CIDR you give the generator must also contain all the cluster's public addresses. jambonz uses that range to tell traffic from inside the cluster apart from everything else, so it shouldn't overlap with your other SIP infrastructure.
+</Warning>
+
+## Cluster configuration
+
+A medium or large cluster is driven by one file, `install.conf`. It holds all the shared settings and secrets for the cluster. You generate it once, on your laptop, with `make-cluster-conf.sh`, and then put **the same file** at `/etc/jambonz/install.conf` on every host. Each host detects its own IP when it installs, and each role package uses only the keys for its own role. That's why one file works everywhere.
+
+### Download the generator
+
+<Download src="../../assets/scripts/make-cluster-conf.sh" filename="make-cluster-conf.sh">
+  <Button intent="primary">Download make-cluster-conf.sh</Button>
+</Download>
+
+Or fetch it from a terminal:
 
 ```bash
-sudo apt-get update -qq
-sudo apt-get install -y -qq curl ca-certificates gnupg systemd
+curl -fsSLO https://raw.githubusercontent.com/jambonz/jambonz-fern-config/main/fern/docs/assets/scripts/make-cluster-conf.sh
+chmod +x make-cluster-conf.sh
+```
 
-# 1. jambonz APT source
-sudo install -d /etc/apt/keyrings
-curl -fsSL https://jambonz-debian-packages.s3.us-east-2.amazonaws.com/jambonz.gpg \
-  | sudo gpg --dearmor -o /etc/apt/keyrings/jambonz.gpg
-echo "deb [signed-by=/etc/apt/keyrings/jambonz.gpg] https://jambonz-debian-packages.s3.us-east-2.amazonaws.com/debian bookworm main" \
-  | sudo tee /etc/apt/sources.list.d/jambonz.list
+The script needs `bash` and `openssl`, and it runs on macOS or Linux. It asks for:
 
-# 2. InfluxData APT source (for telegraf — not in Debian's repos)
-curl -fsSL https://repos.influxdata.com/influxdata-archive.key \
-  | sudo gpg --dearmor -o /etc/apt/keyrings/influxdata.gpg
-echo "deb [signed-by=/etc/apt/keyrings/influxdata.gpg] https://repos.influxdata.com/debian stable main" \
-  | sudo tee /etc/apt/sources.list.d/influxdata.list
+- the topology (`medium` or `large`)
+- the IP mode (`auto`, `dual`, `public` or `nat`)
+- the private IPs of the DB host and the web host, plus the monitoring and sbc-rtp hosts for a large cluster
+- the subnet CIDR shared by every host
+- an optional dedicated recording host
+- the password for the external database user `admin`
+- an optional portal domain
 
-# 3. NodeSource APT source (Node 22 — Debian ships 18)
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo bash -
+It generates every shared secret itself, then writes `./install.conf` with mode `600`. You can give a different output path as the first argument.
 
-# 4. Grafana APT source (for the metrics dashboard)
-curl -fsSL https://apt.grafana.com/gpg.key \
-  | sudo gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
-echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" \
-  | sudo tee /etc/apt/sources.list.d/grafana.list
+<Warning>
+`install.conf` holds your cluster's secrets. Keep it somewhere safe and don't commit it to source control.
+</Warning>
+
+### Changing a value later
+
+Edit `/etc/jambonz/install.conf` on the hosts affected by the change, then re-run the configure wizard for that host's role:
+
+```bash
+sudo jambonz-configure --role <role>
+```
+
+The wizard rewrites only the settings that changed and restarts only the services they affect.
+
+## External database for clusters
+
+Medium and large clusters don't install a database. Every host connects out to MySQL and Redis, which you provide:
+
+- **MySQL:** MariaDB 10.11+ or MySQL 8. Create an empty database called `jambones` and a user called `admin` with `ALL PRIVILEGES` on `jambones.*`, and note the password. The **web** host creates and seeds the schema when you install it.
+- **Redis:** reachable from every cluster host on `6379`.
+
+Restrict `3306` and `6379` so only the cluster hosts can reach them.
+
+### Throwaway test database host
+
+If you don't have managed MySQL and Redis, you can use this script to set up a single **test-only** host. It's not suitable for production. Run it on the `db` host:
+
+```bash
+# --- edit these two ---
+CLUSTER_CIDR="10.0.0.0/24"                    # your private subnet
+MYSQL_ADMIN_PW="$(openssl rand -hex 16)"      # or set your own; SAVE it
 
 sudo apt-get update
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mariadb-server redis-server
+
+# MySQL: listen on all interfaces + allow the schema's functions/triggers
+sudo sed -ri 's/^\s*bind-address\s*=.*/bind-address = 0.0.0.0/' /etc/mysql/mariadb.conf.d/50-server.cnf
+printf '[mysqld]\nlog_bin_trust_function_creators = 1\nmax_connect_errors = 100000\n' \
+  | sudo tee /etc/mysql/mariadb.conf.d/99-jambonz.cnf >/dev/null
+sudo systemctl restart mariadb
+
+# empty jambones DB + admin user (schema is seeded by the web host)
+sudo mysql <<SQL
+CREATE DATABASE IF NOT EXISTS jambones CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE USER IF NOT EXISTS 'admin'@'%' IDENTIFIED BY '${MYSQL_ADMIN_PW}';
+GRANT ALL PRIVILEGES ON jambones.* TO 'admin'@'%' WITH GRANT OPTION;
+FLUSH PRIVILEGES;
+SQL
+
+# Redis reachable on the private network (test only — no auth)
+sudo sed -ri 's/^\s*bind\s.*/bind 0.0.0.0/' /etc/redis/redis.conf
+sudo sed -ri 's/^\s*protected-mode\s.*/protected-mode no/' /etc/redis/redis.conf
+sudo systemctl restart redis-server
+
+echo "DB_IP = $(hostname -I | awk '{print $1}')   user=admin   db=jambones"
+echo "DB_ADMIN_PASSWORD = ${MYSQL_ADMIN_PW}"
 ```
 
-## Choose your portal DNS name
+Restrict `3306` and `6379` to the cluster subnet with your firewall or security groups. Give the printed `DB_IP` and `DB_ADMIN_PASSWORD` to the generator.
 
-<Warning>
-Before installing, you need to decide on the DNS name you'll use for the jambonz portal (for example `portal.example.com`). This is **required**: jambonz uses the portal domain for nginx routing, certbot TLS, and your software license is keyed to it.
-</Warning>
+## After installing
 
-Pick a hostname you control DNS for. The installer will configure nginx for that name and these related subdomains:
+Before you log in for the first time:
 
-- `portal.example.com` — the admin webapp
-- `api.portal.example.com` — the REST API
-- `grafana.portal.example.com` — metrics dashboards
+- **DNS records and HTTPS.** Follow the steps in your install guide, and see [Post-Install Steps](/self-hosting/overview/post-install-steps).
+- **WebRTC and SIP TLS.** If you need WSS or SIPS, see [Setting up WebRTC and SIP TLS](/self-hosting/overview/wss-siptls).
+- **Licensing.** Get a license key as described in [Licensing](/self-hosting/overview/licensing). Free trial licenses are available. To request an extended license for non-commercial use or a pre-revenue startup, email `support@jambonz.org`.
 
-You should create A records for all of the above pointing at your host's public IP. You can do this before *or* after the install, but it must be done before you obtain TLS certificates with certbot. See [Post-Install Steps](/self-hosting/overview/post-install-steps) for the DNS record list.
+### First login
 
-### Supplying the domain to the installer
-
-You have three options:
-
-1. **Inline on the install command** (recommended / simplest):
-
-   ```bash
-   sudo -E JAMBONES_PORTAL_DOMAIN=portal.example.com \
-     DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-mini
-   ```
-
-   The `-E` flag preserves the environment variable through `sudo`.
-
-2. **Pre-supply via `/etc/jambonz/install.conf`** (good for terraform / ansible / cloud-init):
-
-   ```bash
-   sudo install -d /etc/jambonz
-   echo "JAMBONES_PORTAL_DOMAIN=portal.example.com" | sudo tee /etc/jambonz/install.conf
-   ```
-
-   Then run the normal install — the postinst will read `install.conf` automatically.
-
-3. **Configure it after installing**, if you forgot:
-
-   ```bash
-   sudo jambonz-configure-domain portal.example.com
-   ```
-
-   This idempotent helper:
-   - Writes the nginx config (vhosts for `portal.example.com`, `api.portal.example.com`, `grafana.portal.example.com`) and reloads nginx
-   - Writes `JAMBONES_PORTAL_DOMAIN` to `/var/lib/jambonz/host.env`
-   - Updates the `system_information` row in MySQL (required for drachtio's license validation)
-   - Restarts drachtio, mediajam, and the jambonz Node services so they pick up the new domain
-
-   Safe to re-run any number of times. Same logic the postinst runs with the env var set.
-
-If you install without specifying a domain, the install completes but the postinst prints a `NO PORTAL DOMAIN configured` warning — license validation will not succeed until you run `jambonz-configure-domain`.
-
-## Install jambonz mini
-
-rtpengine includes a kernel module that DKMS will compile on the host, so the matching Linux headers must be installed first. Then run the install with your portal domain:
-
-```bash
-sudo apt-get install -y linux-headers-cloud-$(dpkg --print-architecture) \
-  || sudo apt-get install -y linux-headers-$(uname -r)
-sudo -E JAMBONES_PORTAL_DOMAIN=portal.example.com \
-  DEBIAN_FRONTEND=noninteractive apt-get install -y jambonz-mini
-```
-
-apt resolves the full dependency tree (jambonz-common, jambonz-monitoring-agent, jambonz-rtpengine, jambonz-rtpengine-dkms, drachtio, mediajam, telegraf, nodejs, MariaDB, Redis, nginx, Grafana). All of these are published for both amd64 and arm64.
-
-<Warning>
-On some cloud instances, the `linux-headers-cloud-*` metapackage will install headers for a **newer** kernel than the one currently running (because the running kernel image is older than what's in the repos). DKMS can build the rtpengine module only for kernels whose headers it has, so it builds against the newer one. The postinst detects this and prints a **REBOOT RECOMMENDED** message at the end of the install. Reboot to use the newer kernel, after which rtpengine will use kernel-mode forwarding. Until you reboot, rtpengine works in userspace-only mode (functional but less efficient).
-</Warning>
-
-### What the postinst did
-
-While apt was running, the `jambonz-common` and `jambonz-mini` post-install scripts:
-
-- Created the `jambonz` system user with passwordless sudo and copied the cloud-init user's SSH `authorized_keys` so you can `ssh jambonz@<host>` with the same keypair
-- Generated per-host secrets in `/var/lib/jambonz/secrets.env` (mode `600` — JWT signing key, MySQL password, Homer/heplify credentials, recording auth)
-- Auto-detected the host's local subnet and wrote it to `/var/lib/jambonz/host.env`
-- Waited for MariaDB, then created the `jambones` database, ran the schema and seed, and applied any pending migrations
-- Wrote systemd drop-ins for drachtio and mediajam so they pick up the generated DB/Redis credentials
-- Set up PostgreSQL plus the HEP / SIP-capture stack (`heplify-server` + `pcap-server`) with a generated `heplify` role and the `homer_data` / `homer_config` databases
-- Configured InfluxDB and Grafana (moved Grafana to port 3010 to avoid colliding with the Node apps on 3000)
-- Configured the `upload_recordings` C++ daemon with the matching `ENCRYPTION_SECRET` so it can decrypt bucket credentials
-- Checked the rtpengine DKMS kernel module against the running kernel — building it if headers are available, or queueing a **REBOOT RECOMMENDED** warning if a newer kernel was installed
-- Wrote the nginx config (vhosts for portal / api / grafana if a portal domain was supplied, otherwise a catch-all on the default server) and reloaded nginx
-- Enabled and started the `jambonz-apps.target` systemd target and its child services, plus drachtio, mediajam, rtpengine, heplify-server, pcap-server, InfluxDB, and Grafana
-
-On a clean install this completes in a minute or two.
-
-## Verify the install
-
-```bash
-echo "=== mysql admin user ==="
-sudo mysql -e "SELECT user, host FROM mysql.user WHERE user='admin';"
-
-echo "=== schema version ==="
-sudo mysql -e "USE jambones; SELECT version FROM schema_version;"
-
-echo "=== telegraf listening on :8125 ==="
-sudo ss -tnlp '( sport = :8125 )'
-
-echo "=== systemd units ==="
-systemctl --no-pager list-units 'jambonz-*' --all
-
-echo "=== webapp returns HTTP 200 ==="
-curl -sI http://localhost/ | head -1
-
-echo "=== no ECONNREFUSED in recent logs (should be 0) ==="
-sudo journalctl -u 'jambonz-*' -n 200 --no-pager 2>/dev/null | grep -c 'ECONNREFUSED.*8125'
-```
-
-All `jambonz-*` units should be `active (running)`. The webapp should return `HTTP/1.1 200 OK`. The `ECONNREFUSED` count should be `0`.
-
-## Post-install steps
-
-Before logging in for the first time, complete these steps:
-
-- **DNS records and HTTPS** — see the [Post-Install Steps](/self-hosting/overview/post-install-steps) article. It walks through creating the A records (`api.` and `grafana.`) and using `certbot` to obtain a TLS certificate for the portal.
-- **WebRTC and SIP TLS** — see [Setting up WebRTC and SIP TLS](/self-hosting/overview/wss-siptls) if you need WSS or SIPS.
-- **Licensing** — obtain a license key as described in the [Licensing](/self-hosting/overview/licensing) article. Free trial licenses are available; extended licenses for non-commercial use and pre-revenue startups can be requested at `support@jambonz.org`.
-
-## First login
-
-Browse to your portal's DNS name (e.g. `https://my-domain.example.com`) and log in with:
+Browse to your portal's DNS name (for example `https://example.com`) and log in with:
 
 - **Username**: `admin`
 - **Password**: `admin`
 
-You'll be required to set a new password on first login.
+You'll be asked to set a new password the first time you log in.
 
 ## Logging in as the `jambonz` user
 
-The install creates a `jambonz` system user with passwordless `sudo` and copies the cloud-init user's SSH keys into `/home/jambonz/.ssh/authorized_keys`. Day-2 operations are intended to be performed as this user — not as `root`, `admin`, `ubuntu`, or `ec2-user`.
+On every host, the install creates a `jambonz` system user with passwordless `sudo`, and copies the cloud-init user's SSH keys into `/home/jambonz/.ssh/authorized_keys`. Do day-2 operations as this user, not as `root`, `admin`, `ubuntu` or `ec2-user`.
 
 ```bash
-ssh jambonz@<this-host>
+ssh jambonz@<host>
 ```
 
-You should see this user mentioned in the final lines of the install output. Once logged in, the `jambonz` CLI is on `$PATH` and `sudo` works without a password prompt.
+The last lines of the install output mention this user. Once you're logged in as `jambonz`, the `jambonz` CLI is on your `$PATH` and `sudo` won't ask for a password.
 
 ## The `jambonz` CLI
 
-The `jambonz-common` package ships a `jambonz` command at `/usr/bin/jambonz` for day-2 operations. Run it as the `jambonz` user:
+The `jambonz-common` package installs a `jambonz` command at `/usr/bin/jambonz` on every host, for day-2 operations. Run it as the `jambonz` user. On a cluster host, the CLI only covers the services that host's role runs.
 
 | Command | Description |
 |---|---|
-| `sudo jambonz upgrade` | Refresh apt indexes, list which jambonz packages have new versions, prompt for confirmation, run the upgrade, then run `jambonz health`. No-op when there's nothing new. |
-| `jambonz health` | Stack-level check: every jambonz Node app, drachtio, mediajam, rtpengine, upload-recordings, pcap-server, heplify-server, MariaDB, Redis, PostgreSQL, and nginx — are they all active and listening on the right ports? |
-| `jambonz version` | Print the installed package versions (apt + bundled Node apps). |
-| `jambonz status` (alias `ls`) | List jambonz Node apps with state, PID, restart count, last-start age, and memory usage. Flags apps that have restarted. |
-| `jambonz logs [-f] [<app>]` | Tail logs. With no `<app>`, streams the merged journal of every jambonz Node app. With `<app>`, scoped to that unit. `-f` follows in real time. |
-| `jambonz show <app>` | Detailed `systemctl status` block + the last 30 journal lines + the listening ports owned by that app's PID. |
-| `jambonz env <app>` | Print the resolved environment that `<app>` would see (after merging the 4-layer env chain). Useful for debugging config. |
-| `jambonz crash <app>` | Show a bracketed `journalctl` window — 30s before through 60s after the most recent (re)start of `<app>`. The fastest way to look at a crash. |
-| `jambonz start\|stop\|restart <app\|all>` | Lifecycle control for one app or every jambonz Node app at once. Auto-elevates via `sudo`. |
+| `sudo jambonz upgrade` | Refreshes the apt indexes, lists the jambonz packages that have new versions, and asks you to confirm. Then it runs the upgrade, followed by `jambonz health`. Does nothing if there's nothing new. |
+| `jambonz health` | Checks every service on the host: the jambonz Node apps, drachtio, mediajam, rtpengine, the recording uploader, the SIP-capture stack, the datastores and nginx. Reports whether each is active and listening on the right ports. |
+| `jambonz version` | Prints the installed package versions, both apt packages and bundled Node apps. |
+| `jambonz status` (alias `ls`) | Lists the jambonz Node apps with their state, PID, restart count, time since last start and memory use. Flags apps that have restarted. |
+| `jambonz logs [-f] [<app>]` | Tails logs. With no `<app>`, streams the merged journal of every jambonz Node app; with `<app>`, just that unit. `-f` follows in real time. |
+| `jambonz show <app>` | Shows the `systemctl status` block, the last 30 journal lines and the ports the app's PID is listening on. |
+| `jambonz env <app>` | Prints the environment `<app>` would see once the four-layer env chain is merged. Useful for debugging config. |
+| `jambonz crash <app>` | Shows the `journalctl` window from 30s before to 60s after the most recent (re)start of `<app>`. The fastest way to look at a crash. |
+| `jambonz start\|stop\|restart <app\|all>` | Starts, stops or restarts one app, or every jambonz Node app at once. Runs `sudo` for you. |
 
 ### Tailing logs
 
@@ -233,20 +229,22 @@ jambonz logs -f drachtio
 jambonz logs -f mediajam
 ```
 
-App-name resolution is forgiving: short forms like `feature-server`, `api-server`, `inbound`, `outbound` are expanded to their `jambonz-*` unit names. For drachtio, mediajam, and rtpengine — which aren't part of the jambonz Node-app set — pass the full unit name.
+You can give an app's short name: `feature-server`, `api-server`, `inbound` and `outbound` are expanded to their `jambonz-*` unit names. drachtio, mediajam and rtpengine aren't jambonz Node apps, so for those, give the full unit name.
 
 ## Customizing config
 
-Environment variables for the Node apps come from four files, layered in order — later files override earlier ones on conflict:
+The Node apps read environment variables from four files. They're applied in this order, and a later file overrides an earlier one where they conflict:
 
-1. `/etc/jambonz/jambonz.env` — shared, customer-editable config
-2. `/etc/jambonz/<app>.env` — per-app overrides (e.g. `feature-server.env`)
-3. `/var/lib/jambonz/host.env` — per-host runtime (auto-generated; also the right place for terraform/ansible to write)
-4. `/var/lib/jambonz/secrets.env` — generated cluster secrets, mode `600`
+1. `/etc/jambonz/jambonz.env`: shared config that you can edit
+2. `/etc/jambonz/<app>.env`: overrides for one app (for example `feature-server.env`)
+3. `/var/lib/jambonz/host.env`: per-host runtime values. It's generated automatically, and it's also the right place for terraform or ansible to write.
+4. `/var/lib/jambonz/secrets.env`: generated secrets, mode `600`
+
+On a cluster host, `jambonz-configure` writes values from `/etc/jambonz/install.conf` into these files. To change a value that came from `install.conf`, edit `install.conf` and re-run `jambonz-configure` (see [Changing a value later](#changing-a-value-later)), rather than editing the generated files.
 
 ### Files you can edit (conffile-protected)
 
-These files are tracked by dpkg. Your edits survive upgrades; if a release ships a new default you'll be prompted (see [Upgrading](#upgrading) below).
+dpkg tracks these files, so your edits survive upgrades. If a release ships a new default for one you've edited, you'll be asked what to do (see [Upgrading](#upgrading)). Each host has only the files for its own role.
 
 | File | Purpose |
 |---|---|
@@ -258,28 +256,28 @@ These files are tracked by dpkg. Your edits survive upgrades; if a release ships
 | `/etc/jambonz/sbc-call-router.env` | sbc-call-router overrides |
 | `/etc/jambonz/sbc-sip-sidecar.env` | sbc-sip-sidecar overrides |
 | `/etc/jambonz/sbc-rtpengine-sidecar.env` | sbc-rtpengine-sidecar overrides |
-| `/etc/drachtio/drachtio-5070.conf.xml` | FS-tier drachtio config |
-| `/etc/drachtio.conf.xml` | SBC-tier drachtio config |
-| `/etc/default/mediajam` | mediajam config (Krisp key, model/lib paths) |
+| `/etc/drachtio/drachtio-5070.conf.xml` | drachtio config for the feature-server tier |
+| `/etc/drachtio.conf.xml` | drachtio config for the SBC tier |
+| `/etc/default/mediajam` | mediajam config (Krisp key, model and library paths) |
 | `/etc/rtpengine/rtpengine.conf` | rtpengine config |
 
-### Files that are generated — do NOT edit
+### Generated files (don't edit)
 
-These get rewritten on every upgrade. Edits will be lost. If you need to change a value, edit the *source* env file instead.
+These files are rewritten on every upgrade, so any edits you make will be lost. To change a value in one of them, edit its source of truth instead.
 
 | File | Source of truth |
 |---|---|
-| `/etc/nginx/sites-available/jambonz` | written by `jambonz-configure-domain` — to change vhosts, re-run that script |
+| `/etc/nginx/sites-available/jambonz` | Written by `jambonz-configure-domain`. To change the vhosts, re-run that script. |
 | `/etc/default/upload-recordings` | `/var/lib/jambonz/secrets.env` + `/etc/jambonz/jambonz.env` |
 | `/etc/systemd/system/drachtio.service.d/jambonz.conf` | `/etc/jambonz/jambonz.env` |
-| `/etc/systemd/system/drachtio.service.d/jambonz-execstart.conf` | static — systemd-252 workaround + HEP wiring |
+| `/etc/systemd/system/drachtio.service.d/jambonz-execstart.conf` | Static: a systemd-252 workaround plus the HEP wiring |
 | `/etc/systemd/system/drachtio-feature-server.service.d/jambonz.conf` | `/etc/jambonz/jambonz.env` |
-| `/etc/default/drachtio-feature-server` | static — FS-tier port + config overrides |
-| `/etc/systemd/system/mediajam.service.d/jambonz.conf` | `/etc/jambonz/jambonz.env` (Redis host/port) |
-| `/etc/systemd/system/grafana-server.service.d/jambonz.conf` | static — port 3010 to avoid collision with feature-server |
-| `/etc/sudoers.d/jambonz` | written by `jambonz-common.postinst` — passwordless sudo for the `jambonz` user |
+| `/etc/default/drachtio-feature-server` | Static: the feature-server tier's port and config overrides |
+| `/etc/systemd/system/mediajam.service.d/jambonz.conf` | `/etc/jambonz/jambonz.env` (Redis host and port) |
+| `/etc/systemd/system/grafana-server.service.d/jambonz.conf` | Static: moves Grafana to port 3010 so it doesn't collide with feature-server |
+| `/etc/sudoers.d/jambonz` | Written by `jambonz-common.postinst`: passwordless sudo for the `jambonz` user |
 
-After editing any of the conffile-protected files above, apply with:
+After you edit any of the conffile-protected files above, apply the change with:
 
 ```bash
 sudo systemctl restart jambonz-apps.target
@@ -287,7 +285,7 @@ sudo systemctl restart jambonz-apps.target
 
 ## Adding custom systemd directives
 
-If you need extra `Environment=` or `ExecStartPre=` directives on a system unit (for example to enable SIP over TLS on drachtio), don't edit the shipped service file or the `jambonz*.conf` drop-ins — both get reset on upgrade. Create your own drop-in whose name does **not** start with `jambonz`:
+You might need extra `Environment=` or `ExecStartPre=` directives on a system unit, for example to enable SIP over TLS on drachtio. Don't edit the shipped service file or the `jambonz*.conf` drop-ins, because upgrades reset both. Create your own drop-in instead, with a name that does **not** start with `jambonz`:
 
 ```bash
 sudo install -d -m 755 /etc/systemd/system/drachtio.service.d
@@ -301,30 +299,30 @@ sudo systemctl daemon-reload
 sudo systemctl restart drachtio
 ```
 
-jambonz upgrades will never touch a drop-in not named `jambonz*.conf`. Your `local.conf` survives every upgrade.
+jambonz upgrades never touch a drop-in whose name doesn't start with `jambonz`, so your `local.conf` survives every upgrade.
 
 ## Upgrading
 
-The simplest path:
+The simplest way to upgrade is:
 
 ```bash
 sudo jambonz upgrade
 ```
 
-This refreshes apt indexes, lists which jambonz packages have new versions, asks for confirmation, runs the upgrade, and finishes with a `jambonz health` so you immediately see whether anything came back failing. If there's nothing new, it's a no-op with a clean message.
+This refreshes the apt indexes, lists the jambonz packages that have new versions and asks you to confirm. It then runs the upgrade and finishes with `jambonz health`, so you can see straight away whether anything failed to come back. If there's nothing new, it does nothing and says so.
 
-The equivalent raw apt commands:
+The equivalent raw apt commands are:
 
 ```bash
 sudo apt-get update
 sudo apt-get upgrade
 ```
 
-Schema migrations run automatically — the `jambonz-mini` postinst detects the existing `schema_version` table, skips the seed, and applies only pending migrations. Existing data is preserved.
+Schema migrations run automatically. The package that owns the database (`jambonz-mini`, or the web package in a cluster) finds the existing `schema_version` table, skips the seed and applies only the pending migrations. Existing data is kept. In a cluster, upgrade the web host first so the schema is migrated before the other tiers start on the new code.
 
 ### Conffile prompts
 
-If an upgrade ships a new default for a config file under `/etc/` **and** you've edited that file, dpkg will prompt you:
+If an upgrade ships a new default for a config file under `/etc/` **and** you've edited that file, dpkg asks you what to do:
 
 ```
 Configuration file '/etc/jambonz/feature-server.env'
@@ -339,18 +337,18 @@ Configuration file '/etc/jambonz/feature-server.env'
 *** feature-server.env (Y/I/N/O/D/Z) [default=N] ?
 ```
 
-The default (`N` — keep your edits) is almost always the right answer for env files. Press **D first** to see what changed — sometimes the new version adds variables worth adopting, in which case keep your file with `N` and add the new variables manually.
+For env files, the default (`N`, which keeps your edits) is almost always the right answer. Press **D** first to see what changed. If the new version adds variables worth adopting, keep your file with `N` and add those variables by hand.
 
 <Warning>
-For the two third-party conffiles `/etc/heplify-server.toml` and `/etc/default/pcap-server`, **always** pick `N`. The `jambonz-mini` postinst sed-edits credential lines into those files. Picking `Y` would lose the generated credentials and break the services. If you accidentally pick `Y`, restore with `sudo dpkg-reconfigure jambonz-mini`.
+For the two third-party conffiles `/etc/heplify-server.toml` and `/etc/default/pcap-server`, **always** pick `N`. The package's post-install script writes the generated credentials into those files, and picking `Y` loses them, which breaks the services. If you pick `Y` by mistake, restore the credentials with `sudo dpkg-reconfigure <package>`, where `<package>` is the package that owns the monitoring stack: `jambonz-mini`, `jambonz-web-monitoring` or `jambonz-monitoring`.
 </Warning>
 
-### Recommended pre-upgrade ritual
+### Before you upgrade production
 
-For production boxes:
+On production hosts, do this:
 
 ```bash
-# 1. Snapshot the database
+# 1. Snapshot the database (on the db host, or wherever you can reach MySQL)
 sudo mysqldump --single-transaction --routines --triggers jambones \
   > /tmp/jambones-$(date +%F).sql
 
@@ -369,7 +367,7 @@ jambonz health
 
 ## Rolling back
 
-If an upgrade breaks something and you need to drop back to a previous version:
+If an upgrade breaks something, you can go back to a previous version. Replace `jambonz-mini` below with the host's role package:
 
 ```bash
 # Show available versions
@@ -381,17 +379,17 @@ sudo apt-get install --allow-downgrades \
   jambonz-common=10.1.5
 ```
 
-Schema migrations do **not** auto-roll-back — once new tables or columns exist, they persist. That's safe because the migration policy guarantees backward compatibility (no `DROP TABLE`, no new `NOT NULL` columns without defaults), so old code reading a newer schema works correctly. You don't need to restore the database to roll back code.
+Schema migrations are **not** rolled back automatically: tables or columns they add stay in place. That's safe, because the migration policy keeps schemas backward compatible: no `DROP TABLE`, and no new `NOT NULL` columns without defaults. Older code works fine against a newer schema, so you don't need to restore the database to roll back the code.
 
-If you ever do need the schema rolled back, restore MySQL from your pre-upgrade backup *before* downgrading the deb.
+If you ever do need to roll back the schema, restore MySQL from your pre-upgrade backup *before* you downgrade the package.
 
 ## Removing
 
 ```bash
-sudo apt-get purge jambonz-mini jambonz-common jambonz-monitoring-agent
+sudo apt-get purge <role-package> jambonz-common jambonz-monitoring-agent
 ```
 
-`apt-get purge` removes configuration files but **does not** drop the `jambones` database — your data is preserved. For a true reset, drop it manually:
+`apt-get purge` removes the configuration files but **doesn't** drop the `jambones` database, so your data is kept. On a mini, to start completely fresh, drop the database by hand:
 
 ```bash
 sudo mysql -e "DROP DATABASE jambones; DROP USER 'admin'@'%';"
@@ -399,53 +397,32 @@ sudo mysql -e "DROP DATABASE jambones; DROP USER 'admin'@'%';"
 
 ## Troubleshooting
 
+Each install guide has a troubleshooting section for that layout. These apply to all three:
+
 <AccordionGroup>
-  <Accordion title="A jambonz-* unit shows failed after upgrade">
-    Use `jambonz crash <app>` to see a bracketed `journalctl` window around the most recent restart of the failing app. This is usually faster than scrolling through `journalctl -xe`.
+  <Accordion title="Something is wrong and I don't know where to start">
+    Run `jambonz health` on the affected host first. It pins the problem to one layer (database, Redis, telegraf, drachtio, mediajam or a Node app) much faster than reading logs unaided.
   </Accordion>
 
-  <Accordion title="MySQL connection errors from a Node app">
-    Confirm `/var/lib/jambonz/secrets.env` has the expected password:
-
-    ```bash
-    sudo grep JAMBONES_MYSQL_PASSWORD /var/lib/jambonz/secrets.env
-    sudo mysql -uroot -e "SELECT user FROM mysql.user WHERE user='admin'\\G"
-    ```
-
-    If the password and the MySQL user are out of sync, re-run `sudo dpkg-reconfigure jambonz-mini` to regenerate.
+  <Accordion title="A jambonz-* unit is failed after an upgrade">
+    Run `jambonz crash <app>` to see the `journalctl` window around the failing app's most recent restart. That's usually faster than scrolling through `journalctl -xe`.
   </Accordion>
 
-  <Accordion title="Recording 404s after upgrade">
+  <Accordion title="Portal or API returns 502 right after install">
+    api-server was probably mid-restart. Wait about 5 seconds and try again. If the 502 doesn't go away, check `sudo journalctl -u jambonz-api-server -n 50 --no-pager`.
+  </Accordion>
+
+  <Accordion title="Recordings return 404 after an upgrade">
     Check the feature-server's recording websocket URL:
 
     ```bash
     jambonz env feature-server | grep -i record
     ```
 
-    `JAMBONZ_RECORD_WS_BASE_URL` should be `ws://127.0.0.1:3017`. Then confirm the recording service is up with `jambonz status` — `upload_recordings` should be `active`.
-  </Accordion>
-
-  <Accordion title="pcap retrieval suddenly returns empty">
-    The drachtio HEP-encapsulation drop-in may have been clobbered. Confirm it still exists:
-
-    ```bash
-    sudo cat /etc/systemd/system/drachtio.service.d/jambonz-execstart.conf
-    ```
-
-    It should include `--homer 127.0.0.1:9060 --homer-id 10`. If missing or different, re-run `sudo dpkg-reconfigure jambonz-mini`.
+    On a mini, `JAMBONZ_RECORD_WS_BASE_URL` should be `ws://127.0.0.1:3017`. On a cluster, it should point at port `3017` on the web host (or on the dedicated recording host, if you have one). Then run `jambonz status` on that host to confirm `upload_recordings` is `active`.
   </Accordion>
 
   <Accordion title="TLS certificate expired">
-    `sudo certbot renew`. Certbot installs a systemd timer that handles renewals automatically — only run this manually if you see "Your certificate has expired" in the portal.
-  </Accordion>
-
-  <Accordion title="Something else is wrong and I don't know where to start">
-    Run `jambonz health` first. It narrows the problem to a specific layer (database, Redis, telegraf, drachtio, mediajam, or a Node app) much faster than reading logs unaided.
+    Run `sudo certbot renew`. certbot installs a systemd timer that renews certificates automatically, so you should only need to do this by hand if the portal shows "Your certificate has expired".
   </Accordion>
 </AccordionGroup>
-
-## Known limitations
-
-<Warning>
-Multi-host topologies (separate SBC, feature-server, web, and monitoring tiers) are not yet supported via apt. Only the single-host `jambonz-mini` package is currently published. If you need a clustered deployment, use the [AWS](/self-hosting/aws), [Azure](/self-hosting/azure), [GCP](/self-hosting/gcp), [OCI](/self-hosting/oci), or [Kubernetes](/self-hosting/kubernetes) guides instead.
-</Warning>
