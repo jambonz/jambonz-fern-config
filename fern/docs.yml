@@ -182,6 +182,8 @@ navigation:
                 path: ./docs/pages/features/tts-vendors/paxa.mdx
               - page: Phonic
                 path: ./docs/pages/features/tts-vendors/phonic.mdx
+              - page: Phonon
+                path: ./docs/pages/features/tts-vendors/phonon.mdx
               - page: Resemble
                 path: ./docs/pages/features/tts-vendors/resemble.mdx
               - page: Respeecher

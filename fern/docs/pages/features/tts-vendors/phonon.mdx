@@ -1,0 +1,59 @@
+---
+title: Phonon
+subtitle: Self-hosted Gradium Phonon voices over an OpenAI-compatible API.
+---
+
+[Phonon](https://github.com/gradium-ai/xn-ptts) is Gradium's small open-weight text-to-speech model that runs on your own CPU server. jambonz talks to it through `ptts-openai-server`, the OpenAI-compatible server that ships with it (`POST /v1/audio/speech`).
+
+```json
+{
+  "verb": "say",
+  "text": "Hi there, your order ships today.",
+  "synthesizer": {
+    "vendor": "phonon",
+    "language": "en-US",
+    "voice": "Harper"
+  }
+}
+```
+
+## Running the server
+
+Run `ptts-openai-server` from the [xn-ptts repository](https://github.com/gradium-ai/xn-ptts) (a binary or the `ghcr.io/gradium-ai/ptts-openai-server` image) on a host that jambonz can reach. It listens on port `8880` by default. The model and language are chosen when the server starts, so one server speaks one model.
+
+<Note>
+Check the model license before you deploy. The 31M English model is Apache 2.0. The 40M models are CC BY-NC (non-commercial) and gated.
+</Note>
+
+## Credential
+
+Add a **Phonon (self-hosted)** speech credential in the portal or API, using the vendor id `phonon`. Phonon is used for text-to-speech only.
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| Server URL (`api_uri`) | Yes | Your server's base URL, such as `http://phonon.internal:8880`. `http://` is used when given, otherwise `https://`. A trailing `/` or `/v1` is ignored. |
+| API key (`api_key`) | No | Sent as `Authorization: Bearer <api key>`, only when set. The server itself has no authentication; use it when a proxy in front of the server checks a key. |
+
+There is no default host. The credential's Test action (and the status shown in the portal's speech list) checks it by synthesizing a short phrase with the first voice your server lists.
+
+## Voices
+
+The portal reads the voice list from your server (`GET /v1/audio/voices`) and lists them under the languages your server reports in `GET /v1/models`, or under English (US) when it reports none. If the server can't be reached, it shows the voices bundled with the 31M English model, such as `Harper`, `Hugh`, `Freya`, `Miles` and `Zoey`. Voice names are matched without regard to case. An unknown voice is an error, and nothing is played.
+
+jambonz requests Phonon audio as 16-bit PCM at 24 kHz and resamples it to the call's rate. Long text is sent in pieces of at most 4096 characters, the server's limit.
+
+## Options
+
+<ParamField path="api_uri" type="string" required={false}>
+  Server base URL. Overrides the credential's server URL.
+</ParamField>
+
+<ParamField path="api_key" type="string" required={false}>
+  API key. Overrides the credential's API key.
+</ParamField>
+
+The server accepts no speed other than `1` and has no model or language parameter, so jambonz sends neither.
+
+## Streaming
+
+Phonon's server only starts speaking once it has the whole text, so it does not support [TTS streaming](/guides/features/tts-streaming): use it for one-shot `say`, not for `say` with `stream: true` or the `agent` verb.
