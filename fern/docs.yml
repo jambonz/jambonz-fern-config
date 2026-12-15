@@ -114,6 +114,8 @@ navigation:
                 path: ./docs/pages/features/llm-vendors/huggingface.mdx
               - page: Meta (Muse)
                 path: ./docs/pages/features/llm-vendors/meta.mdx
+              - page: MiniMax
+                path: ./docs/pages/features/llm-vendors/minimax.mdx
               - page: Moonshot (Kimi)
                 path: ./docs/pages/features/llm-vendors/moonshot.mdx
               - page: OpenAI
