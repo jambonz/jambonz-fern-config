@@ -1,0 +1,170 @@
+<Card title="11.1.21" icon="regular cloud" iconPosition="left">
+jambonz Commercial 11.1.21 (jambonz.cloud release)
+</Card>
+
+**11.1.21** covers 11.1.18 through 11.1.21. It moves OpenAI
+text-to-speech and speech-to-text to the models that replace the ones OpenAI shuts down in January
+and February 2027, and adds AssemblyAI TTS-1.1 and STT 3.7, self-hosted Phonon text-to-speech and
+Meta Muse LLMs. A recording that is stopped and started again is now kept as separate segments, and
+the portal shows tax before a customer pays. The release also improves the resiliency of the media
+server, rtpengine and the feature server, and a call now ends when its media server is lost
+instead of staying up in silence.
+
+#### New Features & Improvements
+
+1. **OpenAI text-to-speech on the Realtime API** — OpenAI shuts down `tts-1`, `tts-1-hd` and
+   `gpt-4o-mini-tts` on 2027-01-06. Their replacements, `gpt-realtime-2.1-mini` and
+   `gpt-realtime-2.1`, run only on the Realtime API, which jambonz now uses for these models in
+   `say` and in streaming text-to-speech. Voices `marin`, `cedar`, `ash`, `ballad`, `coral`,
+   `sage` and `verse` are added. The old models and the `fable`, `nova` and `onyx` voices stay
+   in the portal marked as deprecated, so a saved credential still works until the shutdown.
+   Speed is limited to 0.25–1.5 on the new models.
+1. **OpenAI speech-to-text** — `gpt-transcribe` and `gpt-live-transcribe` are added. OpenAI shuts
+   down `whisper-1`, `gpt-4o-transcribe` and `gpt-4o-mini-transcribe` on 2027-02-26; they stay in
+   the portal marked as deprecated.
+1. **AssemblyAI TTS-1.1** — [AssemblyAI](/guides/features/tts-vendor-settings/assemblyai)
+   text-to-speech adds the `assemblyai-tts-1-1` model, which speaks 25 languages where TTS-1
+   speaks 6. A credential set to TTS-1 lists only the languages and voices that model accepts.
+1. **AssemblyAI STT 3.7** — the portal lists the AssemblyAI STT 3.7 Realtime Agent and Realtime
+   models, and new credentials default to Realtime Agent. `assemblyAiOptions` on the recognizer
+   gains `mode` (`max_accuracy`, `balanced`, `min_latency`), `interruptionDelay` (0–1000 ms),
+   `domain` (`medical-v1`, `veterinary-v1`) and `agentContext` (up to 1750 characters, sent once
+   when the speech-to-text session starts). The recognizer's `diarization` and
+   `diarizationMaxSpeakers` turn on speaker labels.
+1. **Phonon (self-hosted)** — `phonon` is a text-to-speech vendor for `say` (no streaming). It
+   speaks with Gradium's open-weight Phonon model running on your own server; the credential
+   takes the server URL and an optional API key. See
+   [Phonon](/guides/features/tts-vendor-settings/phonon).
+1. **Meta Muse LLMs** — `meta` is an LLM vendor for the [agent](/verbs/verbs/agent) verb, with
+   the `muse-ember-1.1`, `muse-ember-1.0`, `muse-spark-1.3` and `muse-wonder-1.0` (preview) models.
+   Reasoning effort defaults to `minimal`, since Muse's own default is too slow for a voice
+   conversation.
+1. **Recording segments** — when recording is stopped and started again during a call, each
+   stretch is now kept as its own segment; before, they were stored under one name and only one
+   survived. The portal's call detail page shows a segment picker when there is more than one.
+   In the API, `GET .../RecentCalls/{call_sid}/record/{year}/{month}/{day}/{format}` takes
+   `?segment=n`, and the same path with `/segments` returns how many there are. The download
+   bundle includes every segment and deleting a recording removes them all.
+1. **Recording across a media release** — a [dial](/verbs/verbs/dial) with `exitMediaPath` ended
+   the call's cloud recording when media left jambonz, and nothing restarted it. Recording now
+   continues as a new segment when media returns, and the call's transcript reaches the portal.
+1. **SIP traces for Call-IDs containing `/`** — the portal's SIP ladder and pcap download
+   returned 404 for calls whose Call-ID contains `/` or `+`, as sent by Sonus and Ribbon SBCs.
+   They now look the call up with `GET .../RecentCalls/SipTrace?call_id=` and
+   `.../RecentCalls/SipTrace/{method}/pcap?call_id=`. The path forms remain for API clients.
+1. **ElevenLabs agent errors** — an [llm](/verbs/verbs/llm) verb on ElevenLabs now reports why
+   ElevenLabs refused or closed a conversation. A failed connect or a disconnect carries the HTTP
+   status or close code and reason, a `client_error` from ElevenLabs arrives as a non-fatal
+   `engine_error`, and a close after waiting in ElevenLabs' concurrency queue is reported as
+   `queue_timed_out`. `events: ["all"]` forwards every event.
+1. **Listing calls** — listing an account's live calls reads only that account's calls instead
+   of scanning every call on the platform.
+1. **API audit log** — the API server logs one line for every request: a request id, the client
+   address, method, path, status, duration, and the caller (user or API key, scope and account).
+   Query strings, request bodies and tokens are not logged.
+1. **Tax shown before payment** (jambonz.cloud) — new subscriptions are created with automatic
+   tax. On an upgrade to a paid plan, when tax applies or the sale is a reverse charge, a dialog
+   shows subtotal, tax and total before the card is charged. The capacity-change dialog shows
+   the tax on the monthly and prorated amounts.
+
+#### Changes in Behavior
+
+1. **OpenAI default models** — an OpenAI text-to-speech request with no model now uses
+   `gpt-realtime-2.1-mini`, and OpenAI speech-to-text with no model on the verb or the
+   credential uses `gpt-transcribe` instead of `whisper-1`.
+1. **AssemblyAI default model** — AssemblyAI text-to-speech with no model now uses
+   `assemblyai-tts-1-1`.
+1. **Agent LLM with no model** — an [agent](/verbs/verbs/agent) whose LLM names no model failed
+   on every prompt. With Azure OpenAI the credential's deployment is now used. For any other
+   vendor the call is refused when it starts, with an error that says to set `llm.model` on the
+   verb or choose a model on the application.
+1. **Phone numbers** — the portal no longer refuses a phone number because another number in
+   the list has the same digits. The same number can exist on two carriers, and the API still
+   rejects a duplicate on the same carrier.
+1. **Inbound gateways** — the portal no longer shows an Active checkbox on a carrier's inbound
+   gateways. It had no effect on inbound calls. Outbound gateways keep theirs.
+1. **API status codes** — creating a call with an invalid `dial` returns 400 with the reason
+   instead of 500. A live-call update for a call that can no longer be reached returns 404
+   instead of 500. Deleting an application that is still in use returns 422 naming what refers
+   to it (phone numbers, carriers, call routes, Teams tenants, or an account's device-calling or
+   SIPREC settings); an application used by a carrier returned 500. Updating a speech credential
+   with an unknown sid returns 404.
+1. **`messaging_hook`** — creating or updating an application with `messaging_hook`, which was
+   removed along with SMPP, returned 500. The field is now ignored.
+
+#### Security Fixes
+
+- **API tokens** — a JWT that names no user is now refused, and a request fails when the token's
+  session cannot be checked, instead of the token being accepted. Forging such a token required
+  the server's signing secret.
+- **Credentials in logs** — when a stored speech credential, LLM credential or set of application
+  environment variables could not be decrypted or parsed, the error written to the log could
+  include the start of the stored value. These errors now log the record's sid and the kind of
+  failure only, and application environment variables are logged by name with their values
+  masked.
+
+#### Bug Fixes
+
+- **Media server resiliency** — stopping noise isolation (rnnoise or Krisp) or turn detection
+  while an audio frame was still being processed could corrupt memory and later force the media
+  server to restart, ending the calls on it.
+- **rtpengine resiliency** — rtpengine includes the upstream change
+  [dynamically allocate shm map](https://github.com/sipwise/rtpengine/commit/42cd2e019879ee57bf8285be1e7c19b704e26edd),
+  cherry-picked to improve resiliency during bursts of new calls.
+- **Feature server resiliency** — when a `hangup` verb's BYE crossed the far end's BYE on a call
+  created with the REST API, the feature server process could restart, ending the calls on it.
+- **Calls left up after losing media** — when a call lost its media server connection, a call
+  that was only waiting on media events, such as a Dialogflow CES session, stayed up in silence
+  until the caller hung up. Any unexpected loss of media now ends the call, including calls
+  created with the REST API.
+- **Agent never answered** — with barge-in on, no turn detection, and a speech-to-text vendor
+  that signals the end of a turn only with its final transcript (Microsoft, Google, AWS), the
+  agent did not reply to the caller.
+- **Whitespace-only LLM replies** — a reply of only whitespace was added to the conversation
+  history. Anthropic rejects such a message, so the next request failed and the call ended. The
+  reply is now left out of the history.
+- **Undecryptable credentials** — one LLM or recording-bucket credential that could not be
+  decrypted failed every call on its account, and a speech credential in that state was tried
+  with no key. The credential is now skipped, and the call raises the usual alert that the
+  vendor is not provisioned.
+- **Transferred legs** — after a REFER moved a dialed leg to its own call session, later
+  reINVITEs and REFERs on that leg went unanswered and the far end dropped the call after 32
+  seconds, and losing media on that leg did not end its call.
+- **REST-originated calls** — a `dial` returned quickly by the call hook could start before the
+  answer's SDP had been applied to the call.
+- **Google SSML** — `say` text wrapped in `<speak>` was read out, tags included, on Google
+  voices. Standard voices now receive it as SSML. Gemini and Chirp 3 HD voices, which take no
+  SSML, receive the text with the tags removed.
+- **ElevenLabs agents** — a normal close from ElevenLabs, such as its `end_call`, is no longer
+  reported as an error.
+- **Ultravox** — when the application did not acknowledge the actionHook, digits pressed during
+  a later verb were still sent to the closed Ultravox session.
+- **Speech-to-speech handoff** — an agent parked during a warm handoff kept sending keepalives
+  to its session after the bridge had closed it.
+- **Nested transcribe** — a `dial` ended while still ringing no longer waits 1.5 seconds on a
+  nested `transcribe` that never started.
+- **Capacity-change preview** (jambonz.cloud) — the confirm dialog showed the list-price monthly
+  charge even when a coupon applied. It now shows the amount after discounts.
+- **SIP** — drachtio now stops cleanly when it is told to stop while still starting up.
+
+#### Upgrading
+
+There are no database schema changes since 11.1.17.
+
+#### Component Versions
+
+| Component | 11.1.17 | 11.1.21 |
+|---|---|---|
+| jambonz | 11.1.17 | **11.1.21** |
+| mediajam | 0.5.27 | **0.5.31** |
+| drachtio | 10.1.15 | **10.1.16** |
+| rtpengine | 14.1.1.8-jambonz15 | **14.1.1.8-jambonz16** |
+| jambonz OSS (sbc-*) | 0.9.17 | 0.9.17 |
+| upload-recordings | 2.0.5 | **2.0.6** |
+| monitoring-agent | 10.2.3 | 10.2.3 |
+| pcap-server | 1.0.5 | 1.0.5 |
+| heplify-server | 1.0.5 | 1.0.5 |
+
+#### Availability
+
+**jambonz.cloud** - December 15, 2026
