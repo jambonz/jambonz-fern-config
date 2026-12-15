@@ -44,13 +44,7 @@ Inworld tuning is passed in `synthesizer.options`. Audio shaping lives under a n
   Pitch adjustment. Defaults to `0.0`, the voice's natural pitch.
 </ParamField>
 
-<ParamField path="audioConfig.sampleRateHertz" type="number" required={false}>
-  Output sample rate. jambonz already requests the rate that matches the call's codec, so leave this unset unless you have a specific reason — overriding it forces a resample.
-</ParamField>
-
-<ParamField path="audioConfig.bitRate" type="number" required={false}>
-  Output bit rate.
-</ParamField>
+jambonz sets the audio encoding and sample rate itself. `audioConfig.sampleRateHertz` and `audioConfig.bitRate` are not sent on jambonz's streaming connections to Inworld, so leave them unset.
 
 ## Models
 

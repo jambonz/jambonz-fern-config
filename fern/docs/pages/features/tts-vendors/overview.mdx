@@ -25,12 +25,22 @@ The fields `options` accepts are defined entirely by the vendor — jambonz does
 
 ## Where settings can be set
 
-There are two places, and they combine:
+There are two places:
 
 1. **On the speech credential**, under **Extra Options** in the portal (**Account → Speech →** your credential). These apply to every request using that credential.
 2. **On the verb**, in `synthesizer.options`. These apply to that verb only.
 
-Where both are present, **the verb wins**.
+Where both set the same field, **the verb wins**. What happens to the credential's other fields depends on how the audio is produced.
+
+**Streaming TTS** (such as an [agent](/verbs/verbs/agent)'s replies): the two are merged one top-level field at a time. A nested object set on the verb, such as Inworld's `audioConfig`, replaces the credential's whole object. The exception is ElevenLabs' `voice_settings`, which is merged field by field.
+
+**`say` without streaming**: it depends on the vendor.
+
+| Vendor | Credential's Extra Options |
+| --- | --- |
+| AssemblyAI, Cartesia, ElevenLabs, Inworld, Murf, Rime Labs, xAI | Used only if the verb sets no `options`. If the verb sets any option, repeat the credential settings you still want. |
+| Gradium, KugelAudio, Resemble | Not used. Set options on the verb. |
+| Other vendors that support Extra Options | Merged with the verb's options, as for streaming. |
 
 Setting them on the credential is the better default when you want one consistent voice character across an application. Use the verb when a particular prompt needs to differ — a slower, clearer reading of an account number, for example.
 
