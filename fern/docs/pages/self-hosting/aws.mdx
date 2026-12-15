@@ -27,6 +27,16 @@ Each size has a README in the [CloudFormation repository](https://github.com/jam
 that lists every parameter. The rest of this page covers the decisions to make before you deploy.
 
 ## Generate and deploy the template
+<Warning>
+**Do not launch servers directly from the public jambonz AMIs.** This is not supported. They are
+published only so that you can copy them into your own AWS account, and `generate-cf.sh` does that
+for you. This applies to upgrades as well as new installs.
+
+We delete older public AMIs as new releases come out, without individual notice. If your launch
+templates point to one that has been deleted, auto-scaling and replacement servers will fail to
+launch.
+</Warning>
+
 1. Clone the [CloudFormation repository](https://github.com/jambonz-selfhosting/cloudformation).
 2. Run `./generate-cf.sh`. It asks for the size, the CPU architecture (amd64, arm64 or both)
    and the region, copies the jambonz AMIs into your account, and writes a template such as
