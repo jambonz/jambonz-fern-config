@@ -1,0 +1,92 @@
+---
+title: MiniMax
+subtitle: Configure jambonz to use MiniMax models and DeepSeek-Flash over the MiniMax API.
+---
+
+The MiniMax API serves MiniMax's M-series models and DeepSeek-Flash (DeepSeek V4.1 Flash) behind an OpenAI-compatible Chat Completions endpoint (`https://api.minimax.io/v1`). jambonz uses it for streaming, tool calls and vision in the [agent verb](/verbs/verbs/agent).
+
+## Get credentials
+
+1. Sign in to the MiniMax platform at [platform.minimax.io](https://platform.minimax.io).
+2. Create an API key.
+3. Copy the value and keep it somewhere safe.
+
+## Configure in jambonz
+
+In the portal: **Account → LLM Services → + Add LLM Service → MiniMax**.
+
+<ParamField path="API Key" type="string" required={true}>
+  The key from the MiniMax platform.
+</ParamField>
+
+<ParamField path="Base URL" type="string" required={false}>
+  Defaults to `https://api.minimax.io/v1`. Set it only to route through your own proxy.
+</ParamField>
+
+Click **Test** to verify.
+
+## Use in an agent verb
+
+```js
+session.agent({
+  llm: {
+    vendor: 'minimax',
+    model: 'MiniMax-M4-Highspeed',
+    llmOptions: {
+      systemPrompt: 'You are a helpful voice assistant.',
+    },
+  },
+  stt: { vendor: 'deepgram', language: 'en-US' },
+  tts: { vendor: 'cartesia', voice: 'sonic-english' },
+  turnDetection: 'krisp',
+  bargeIn: { enable: true },
+  actionHook: '/agent-complete',
+}).send();
+```
+
+## Available models
+
+| Model id | Notes |
+|---|---|
+| `MiniMax-M4-Highspeed` | Faster variant of M4 |
+| `MiniMax-M4` | |
+| `MiniMax-M3.1-Flash` | |
+| `MiniMax-M3` | Older model; thinking is turned off by jambonz (see below) |
+| `DeepSeek-Flash` | DeepSeek V4.1 Flash, hosted by MiniMax |
+
+All of them accept tools and images, with a context window of about 1M tokens. The portal reads the live list from the API's `/v1/models` endpoint, so newer models appear there without a jambonz update. The retired MiniMax-M2 family is hidden from that list because MiniMax rejects every call to it.
+
+## Reasoning
+
+These models reason before they answer. jambonz sends these defaults unless you set the field yourself:
+
+| Model | Default sent by jambonz | Why |
+|---|---|---|
+| `MiniMax-M4-Highspeed`, `MiniMax-M4`, `MiniMax-M3.1-Flash` | `reasoning_effort: "low"` | MiniMax defaults to `max`, which adds latency to every voice turn |
+| `MiniMax-M3` | `thinking: { type: "disabled" }` | Otherwise M3 streams its `<think>…</think>` text as the answer, and the caller hears it |
+| `DeepSeek-Flash` and any other model | nothing | MiniMax's defaults apply |
+
+To change them, set the field in `llmOptions.vendorParams`:
+
+```js
+llm: {
+  vendor: 'minimax',
+  model: 'MiniMax-M4',
+  llmOptions: {
+    systemPrompt: 'You are a helpful voice assistant.',
+    vendorParams: { reasoning_effort: 'high' },
+  },
+},
+```
+
+The M4 and M3.1 models reject `reasoning_effort: "none"` with HTTP 400. On `DeepSeek-Flash`, `none` turns thinking off.
+
+## Quirks & errors
+
+<Warning>
+**`400 unknown model`**: the model id is wrong or the model was retired. Pick one from the portal's model list.
+</Warning>
+
+<Warning>
+**`401 login fail`**: the key was revoked or copied with whitespace. Create a new key on the MiniMax platform and update the credential in the portal.
+</Warning>
