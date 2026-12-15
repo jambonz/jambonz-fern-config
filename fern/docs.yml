@@ -112,6 +112,8 @@ navigation:
                 path: ./docs/pages/features/llm-vendors/groq.mdx
               - page: HuggingFace
                 path: ./docs/pages/features/llm-vendors/huggingface.mdx
+              - page: Meta (Muse)
+                path: ./docs/pages/features/llm-vendors/meta.mdx
               - page: Moonshot (Kimi)
                 path: ./docs/pages/features/llm-vendors/moonshot.mdx
               - page: OpenAI
@@ -182,6 +184,8 @@ navigation:
                 path: ./docs/pages/features/tts-vendors/paxa.mdx
               - page: Phonic
                 path: ./docs/pages/features/tts-vendors/phonic.mdx
+              - page: Phonon
+                path: ./docs/pages/features/tts-vendors/phonon.mdx
               - page: Resemble
                 path: ./docs/pages/features/tts-vendors/resemble.mdx
               - page: Respeecher
@@ -280,6 +284,9 @@ navigation:
           - page: Transfer and hangup
             path: ./docs/pages/agent-studio/building/transfer-and-hangup.mdx
             slug: transfer-and-hangup
+          - page: Handing calls to other agents
+            path: ./docs/pages/agent-studio/building/handoff.mdx
+            slug: handoff
       - section: Situations
         slug: situations
         contents:
@@ -292,12 +299,27 @@ navigation:
           - page: Building a server for Studio
             path: ./docs/pages/agent-studio/situations/building-a-server.mdx
             slug: building-a-server
+          - page: Actions
+            path: ./docs/pages/agent-studio/situations/actions.mdx
+            slug: actions
+          - page: Call events to your server
+            path: ./docs/pages/agent-studio/situations/call-events.mdx
+            slug: call-events
+          - page: Pushing into a live call
+            path: ./docs/pages/agent-studio/situations/push.mdx
+            slug: push
       - section: Testing and running
         skip-slug: true
         contents:
           - page: Testing
             path: ./docs/pages/agent-studio/testing.mdx
             slug: testing
+          - page: Simulations
+            path: ./docs/pages/agent-studio/simulations.mdx
+            slug: simulations
+          - page: Post-call analysis
+            path: ./docs/pages/agent-studio/post-call-analysis.mdx
+            slug: post-call-analysis
           - page: Publishing and numbers
             path: ./docs/pages/agent-studio/publishing.mdx
             slug: publishing
@@ -310,6 +332,9 @@ navigation:
           - page: Result webhook
             path: ./docs/pages/agent-studio/webhooks.mdx
             slug: webhooks
+          - page: API keys
+            path: ./docs/pages/agent-studio/api-keys.mdx
+            slug: api-keys
       - section: Custom harness
         slug: custom-harness
         contents:
@@ -503,8 +528,16 @@ navigation:
             path: ./docs/pages/self-hosting/gcp.mdx
       - section: Bare metal / VPS
         contents:
-          - page: Debian package
+          - section: Debian packages
             path: ./docs/pages/self-hosting/debian-package.mdx
+            slug: debian-package
+            contents:
+              - page: jambonz mini
+                path: ./docs/pages/self-hosting/debian-mini.mdx
+              - page: Medium cluster
+                path: ./docs/pages/self-hosting/debian-medium.mdx
+              - page: Large cluster
+                path: ./docs/pages/self-hosting/debian-large.mdx
           - link: Agent Studio
             href: /agent-studio/self-hosting/overview
       - section: Kubernetes
@@ -672,6 +705,9 @@ redirects:
     permanent: true
   - source: "/guides/features/bring-your-own-llm/openrouter"
     destination: "/guides/features/bring-your-own-llm/open-router"
+    permanent: true
+  - source: "/guides/features/bring-your-own-llm/meta"
+    destination: "/guides/features/bring-your-own-llm/meta-muse"
     permanent: true
   - source: "/guides/features/bring-your-own-llm/moonshot"
     destination: "/guides/features/bring-your-own-llm/moonshot-kimi"
