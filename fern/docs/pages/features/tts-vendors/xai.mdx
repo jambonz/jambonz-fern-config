@@ -22,7 +22,7 @@ xAI tuning is passed in `synthesizer.options`.
 }
 ```
 
-You can also set these in the portal under **Extra Options** on the speech credential, in which case they apply to every request that uses that credential. Settings supplied on the verb take precedence.
+You can also set these in the portal under **Extra Options** on the speech credential, in which case they apply to every request that uses that credential. Settings supplied on the verb take precedence. For `say` without streaming, setting any option on the verb means the credential's Extra Options, including `api_uri`, are not used at all, so repeat the ones you still want.
 
 An xAI credential can be enabled for both TTS and STT. **Extra Options applies to TTS only** — speech recognition settings are configured per-verb via `recognizer.xaiOptions`, not on the credential.
 

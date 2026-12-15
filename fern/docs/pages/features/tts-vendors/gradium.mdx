@@ -68,7 +68,7 @@ Vendor-specific tuning is passed in `synthesizer.options`. For Gradium this hold
 }
 ```
 
-You can also set these in the portal under **Extra Options** on the speech credential, in which case they apply to every request that uses that credential. Settings supplied on the verb take precedence.
+You can also set these in the portal under **Extra Options** on the speech credential. Credential settings apply to streamed TTS, such as an [agent](/verbs/verbs/agent)'s replies, with settings on the verb taking precedence; a `say` verb without streaming uses only the options on the verb.
 
 ### json_config
 
