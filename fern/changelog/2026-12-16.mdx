@@ -35,8 +35,6 @@ you name, and several media server crashes are fixed. This is the first self-hos
 1. **`endConferenceOnExit`** — a conference now ends when any participant with
    `endConferenceOnExit` leaves. Before, it ended only when the last of them left, so one party
    could stay connected after the other hung up.
-1. **Rates and Wallet API** — these endpoints are part of jambonz.cloud billing and now return 404
-   on self-hosted systems.
 1. **Database upgrade** — the upgrade script now stops, without changing anything, when the
    `schema_version` table exists but is empty. Before, it treated that database as new and
    recreated every table. The error explains how to continue.
