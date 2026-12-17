@@ -1,0 +1,98 @@
+<Card title="11.1.22" icon="regular crown" iconPosition="left">
+jambonz Commercial 11.1.22
+</Card>
+
+**11.1.22** adds Google's Gemini 3.8 text-to-speech models, which replace the Gemini voices Google
+retires in 2027. Agents now recover when noise is mistaken for speech, warm transfers use the trunk
+you name, and several media server crashes are fixed. This is the first self-hosted release since
+11.1.17, so it also includes everything listed for 11.1.21.
+
+#### New Features & Improvements
+
+1. **Gemini 3.8 text-to-speech** — the `gemini-3.8-flash-tts` and `gemini-3.8-flash-lite-tts`
+   models work in `say` and in streaming text-to-speech. Google retires
+   `gemini-2.5-flash-lite-preview-tts` on 2027-01-28, `gemini-3.1-flash-tts-preview` on
+   2027-02-28 and the other Gemini 2.5 voices on 2027-06-15. The new models run on Vertex AI, so
+   the service account needs the `roles/aiplatform.user` role. The synthesizer's `location` option
+   selects the Vertex region and defaults to `global`.
+1. **Google credential test** — when a Google text-to-speech credential names a model, testing it
+   now synthesizes a phrase with that model. Before, the test only listed voices, so a retired
+   model or a project without Vertex access still passed.
+1. **Hanging up from a confirm hook** — a [dial](/verbs/verbs/dial) `confirmHook` can return
+   `hangup` to reject the call, and can return `play`. Both were ignored before, so a rejected call
+   was still connected.
+1. **Spanish voicemail and carrier recordings** — answering machine detection recognizes more of
+   the Spanish recordings Colombian carriers play, which were often reported as a person. A
+   deployment that sets `VMD_HINTS_FILE` uses its own phrases and does not get these.
+
+#### Changes in Behavior
+
+1. **Agent after noise** — when speech is detected but no words follow, an
+   [agent](/verbs/verbs/agent) returns to listening after 2 seconds and plays any queued
+   `generate_reply`. If only interim words arrive and a turn detector is in use, the agent answers
+   them after 6 seconds. Before, the call could stay silent. `JAMBONES_AGENT_AWAITING_FINAL_TIMEOUT_MS`
+   changes both times.
+1. **`endConferenceOnExit`** — a conference now ends when any participant with
+   `endConferenceOnExit` leaves. Before, it ended only when the last of them left, so one party
+   could stay connected after the other hung up.
+1. **Database upgrade** — the upgrade script now stops, without changing anything, when the
+   `schema_version` table exists but is empty. Before, it treated that database as new and
+   recreated every table. The error explains how to continue.
+
+#### Bug Fixes
+
+- **Warm transfer trunk** — a warm [transfer](/verbs/verbs/transfer) to a phone number ignored
+  `trunk`, so the call could go out on another carrier with that carrier's caller ID. It now uses
+  the trunk you name, as `dial` does.
+- **Caller numbers with parameters** — a `dial` failed when the incoming From header carried a
+  parameter such as `verstat` and the application did not set `callerId`.
+- **Media server resiliency** — a WAV file with a damaged header, or speech that arrived before
+  playback was ready, could restart the media server and end every call on it. An unexpected error
+  in one call or conference is now contained to it.
+- **Media server resources** — ending a call while an audio file was playing left its connection
+  and temporary file open.
+- **Callers who hang up early** — when the caller hangs up before the outgoing call has been sent,
+  or while a redirect is being followed, the outgoing call is now cancelled.
+
+#### Self-hosting
+
+1. **Conferences and queues across feature servers** (AWS medium and large) — since 11.1.17, the
+   feature servers could not reach each other over HTTP. A participant waiting for a conference on
+   another server was never joined, and queue handoffs between servers failed.
+1. **Database reader** (AWS large) — the template adds a second Aurora instance for reads and
+   failover.
+1. **Scaling** (AWS large) — `FeatureServerMaxSize` sets the largest number of feature servers,
+   and `ApiCallCreateRateLimit` sets how many calls per minute the API accepts. The defaults are
+   unchanged.
+1. **Outbound SBC logs** (AWS medium and large) — these logs now reach CloudWatch.
+1. **Log rotation** — the images now include `logrotate`. Without it, the nginx access log on a web
+   server grew without limit.
+1. **Grafana** — dashboards can be edited and saved in Grafana, and the large deployment has a new
+   dashboard for network load on the RTP servers.
+
+#### Upgrading
+
+There are no database schema changes since 11.1.17. CloudFormation stacks created before 11.1.17
+still need the manual step described in the 11.1.17 entry.
+
+#### Component Versions
+
+| Component | 11.1.21 | 11.1.22 |
+|---|---|---|
+| jambonz | 11.1.21 | **11.1.22** |
+| mediajam | 0.5.31 | **0.5.33** |
+| drachtio | 10.1.16 | 10.1.16 |
+| rtpengine | 14.1.1.8-jambonz16 | 14.1.1.8-jambonz16 |
+| jambonz OSS (sbc-*) | 0.9.17 | 0.9.17 |
+| upload-recordings | 2.0.6 | 2.0.6 |
+| monitoring-agent | 10.2.3 | 10.2.3 |
+| pcap-server | 1.0.5 | 1.0.5 |
+| heplify-server | 1.0.5 | 1.0.5 |
+
+#### Availability
+
+Images for all nine server types are public, for amd64 and arm64:
+
+- **AWS** — AMIs and their snapshots in 30 regions.
+- **Google Cloud** — images in the `drachtio-cpaas` project, usable in any region.
+- **Azure** — community gallery images in 30 regions for amd64 and 29 for arm64.
