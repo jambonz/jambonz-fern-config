@@ -59,6 +59,9 @@ Images for all nine server types are public, for amd64 and arm64:
 - **AWS** — AMIs and their snapshots in 30 regions.
 - **GCP** — images in the `drachtio-cpaas` project, which are global. The `terraform/gcp` examples
   for mini, medium and large point at them.
+- **Azure** — gallery image version 11.1.23 in the community gallery
+  `jambonz-8962e4f5-da0f-41ee-b094-8680ad38d302`, replicated to 30 regions (29 for arm64). The
+  `terraform/azure` modules default to 11.1.23.
 
 Debian 12 packages for amd64 and arm64 are in the `bookworm` distribution of the jambonz apt
 repository: `jambonz-mini` and the cluster role packages. This is the first Debian release since
