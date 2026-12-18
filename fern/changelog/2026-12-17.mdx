@@ -57,6 +57,8 @@ There are no database schema changes since 11.1.22.
 Images for all nine server types are public, for amd64 and arm64:
 
 - **AWS** — AMIs and their snapshots in 30 regions.
+- **GCP** — images in the `drachtio-cpaas` project, which are global. The `terraform/gcp` examples
+  for mini, medium and large point at them.
 
 Debian 12 packages for amd64 and arm64 are in the `bookworm` distribution of the jambonz apt
 repository: `jambonz-mini` and the cluster role packages. This is the first Debian release since
