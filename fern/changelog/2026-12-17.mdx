@@ -1,0 +1,65 @@
+<Card title="11.1.23" icon="regular crown" iconPosition="left">
+jambonz Commercial 11.1.23
+</Card>
+
+**11.1.23** fixes ringing that could continue after a conference started, removes a fixed audio
+delay on bridged calls, and stops relayed DTMF digits from being heard twice. The in-product
+updater now checks that the rtpengine kernel module can be built before it upgrades.
+
+#### Bug Fixes
+
+- **Ringing after a conference starts** — when a [conference](/verbs/verbs/conference) started
+  while a waiting participant's `waitHook` was being fetched, the reply was still played after the
+  participant joined, so with a looping ringtone they heard ringing for the whole call. A reply
+  that arrives after the participant has joined is now dropped, and a participant who joins during
+  the initial silence no longer requests the `waitHook` at all.
+- **Conference hold** — a hold `waitHook` reply that arrived after unhold was played, and holding a
+  participant who was already on hold started a second hold loop that unhold did not stop.
+- **Dequeued callers** — when an agent dequeued a caller while the
+  [enqueue](/verbs/verbs/enqueue) `waitHook` was being fetched, the reply was played on the
+  bridged call, and a `leave` in it ended that call. Replies that arrive after the caller is
+  dequeued are now dropped.
+- **Audio delay on bridged calls** — a call leg that sent audio before it was bridged kept about
+  140 ms of that audio queued, which stayed as a one-way delay for the rest of the call. The same
+  happened to conference participants who joined with audio queued. The queued audio is now
+  discarded when the leg is bridged or joins.
+- **DTMF heard twice** — DTMF relayed to the other leg of a bridged call started only when the key
+  was released. With inband DTMF on both legs, the callee heard the start of the original tone
+  first and then the relayed digit. Relayed digits now start with the first DTMF packet.
+
+#### Self-hosting
+
+1. **Updater and the rtpengine kernel module** — before an upgrade that rebuilds the rtpengine
+   kernel module, the updater checks that kernel headers for the running kernel are installed and
+   stops without changing anything if they are not. After installing, it confirms the module was
+   built for the running kernel.
+
+#### Upgrading
+
+There are no database schema changes since 11.1.22.
+
+#### Component Versions
+
+| Component | 11.1.22 | 11.1.23 |
+|---|---|---|
+| jambonz | 11.1.22 | **11.1.23** |
+| mediajam | 0.5.33 | **0.5.34** |
+| drachtio | 10.1.16 | 10.1.16 |
+| rtpengine | 14.1.1.8-jambonz16 | 14.1.1.8-jambonz16 |
+| jambonz OSS (sbc-*) | 0.9.17 | 0.9.17 |
+| upload-recordings | 2.0.6 | 2.0.6 |
+| monitoring-agent | 10.2.3 | 10.2.3 |
+| pcap-server | 1.0.5 | 1.0.5 |
+| heplify-server | 1.0.5 | 1.0.5 |
+
+#### Availability
+
+Images for all nine server types are public, for amd64 and arm64:
+
+- **AWS** — AMIs and their snapshots in 30 regions.
+- **GCP** — images in the `drachtio-cpaas` project, which are global. The `terraform/gcp` examples
+  for mini, medium and large point at them.
+
+Debian 12 packages for amd64 and arm64 are in the `bookworm` distribution of the jambonz apt
+repository: `jambonz-mini` and the cluster role packages. This is the first Debian release since
+11.1.17, so the 11.1.21 and 11.1.22 entries also apply to Debian installs.
