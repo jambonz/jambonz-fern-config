@@ -33,7 +33,7 @@ The quickest start is `npm create @jambonz/agent-harness@latest my-agent`, which
 | `instructions` | | the system prompt |
 | `greeting` | | spoken when the call connects, without a model call. Without it the model greets |
 | `client` | from `OPENAI_API_KEY` and `OPENAI_BASE_URL` | `{ apiKey, baseURL, headers }` for any OpenAI-compatible chat-completions endpoint |
-| `modelParams` | | extra request fields (`temperature`, `max_tokens`, ...) |
+| `modelParams` | | extra request fields (`temperature`, `max_completion_tokens`, ...) |
 | `maxToolRounds` | 5 | most model calls in one turn while the model keeps calling tools |
 | `errorReply` | | spoken when a turn fails (a model or hook error) before anything was said |
 | `apiKey` | | when set, a connection without `Authorization: Bearer <apiKey>` is refused with 401 |

@@ -65,7 +65,7 @@ For the Deepgram Voice Agent (`deepgram_s2s`), use `gpt-5.4-mini` or `gpt-5.5` i
 </Warning>
 
 <Note>
-gpt-6 models accept `temperature` only with reasoning off, so jambonz leaves it out of their requests unless `llmOptions.vendorParams` sets `reasoning_effort: "none"`.
+gpt-5.5 and later accept `temperature` only with reasoning off: to use one, also set `reasoning_effort: "none"` in `llmOptions.vendorParams`.
 </Note>
 
 ## Vendor-specific parameters
