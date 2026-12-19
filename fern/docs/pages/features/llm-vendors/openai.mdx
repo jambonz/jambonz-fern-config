@@ -54,11 +54,19 @@ See OpenAI's [model catalog](https://developers.openai.com/api/docs/models/all) 
 
 | Model | When to use |
 |---|---|
-| `gpt-5.4-mini` | Default for voice agents — current generation, fast, cheap, tool-capable |
+| `gpt-5.4-mini` | Fast, cheap, tool-capable; also works with the Deepgram Voice Agent |
 | `gpt-5.4` | Higher reasoning quality; native computer-use capabilities |
-| `gpt-5.5` | OpenAI's newest flagship (April 2026) |
-| `gpt-4o-mini` | Previous-generation default; still widely deployed and supported |
-| `gpt-4o` | Previous-generation flagship |
+| `gpt-5.5` | GPT-5 flagship (April 2026) |
+| `gpt-6-luna` | OpenAI's replacement for the gpt-4o / gpt-4.1 families |
+
+<Warning>
+OpenAI retires `gpt-4o`, `gpt-4o-mini`, `gpt-4.1` and `gpt-4.1-mini` (and their dated snapshots) on 2027-01-14. Move agents on those models to `gpt-6-luna` before then.
+For the Deepgram Voice Agent (`deepgram_s2s`), use `gpt-5.4-mini` or `gpt-5.5` instead: Deepgram cannot call functions on `gpt-6-luna`.
+</Warning>
+
+<Note>
+gpt-6 models accept `temperature` only with reasoning off, so jambonz leaves it out of their requests unless `llmOptions.vendorParams` sets `reasoning_effort: "none"`.
+</Note>
 
 ## Vendor-specific parameters
 

@@ -116,7 +116,7 @@ make_service, runner = await create_endpoint(
         "OPENAI_MODEL": {
             "type": "string",
             "description": "LLM model to use",
-            "default": "gpt-4.1-mini",
+            "default": "gpt-6-luna",
         },
         "SYSTEM_PROMPT": {
             "type": "string",
@@ -129,7 +129,7 @@ make_service, runner = await create_endpoint(
 
 # Read values in session handler
 async def handle_session(session):
-    model = session.data.get("env_vars", {}).get("OPENAI_MODEL", "gpt-4.1-mini")
+    model = session.data.get("env_vars", {}).get("OPENAI_MODEL", "gpt-6-luna")
     # ...
 ```
 

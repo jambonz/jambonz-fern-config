@@ -47,7 +47,7 @@ In the typical case — one LLM credential per vendor on your account — jambon
 session.agent({
   llm: {
     vendor: 'openai',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
   },
   // ...
 }).send();
@@ -64,7 +64,7 @@ session.agent({
   llm: {
     vendor: 'openai',
     label: 'production',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
   },
   // ...
 }).send();
@@ -80,7 +80,7 @@ For one-off testing or when you don't want to store credentials in the portal, y
 session.agent({
   llm: {
     vendor: 'openai',
-    model: 'gpt-4o-mini',
+    model: 'gpt-6-luna',
     auth: { apiKey: process.env.OPENAI_API_KEY },
   },
   // ...

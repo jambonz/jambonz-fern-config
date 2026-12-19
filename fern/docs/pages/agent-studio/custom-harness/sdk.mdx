@@ -15,7 +15,7 @@ npm install @jambonz/sdk pino
 import { createHarness } from '@jambonz/sdk/harness';
 
 await createHarness({
-  model: 'gpt-4.1-mini',
+  model: 'gpt-6-luna',
   instructions: 'You answer calls for Acme. Keep replies to one or two short sentences.',
   greeting: 'Thanks for calling Acme. How can I help?',
   apiKey: process.env.HARNESS_SECRET, // optional: the agent's Secret in Agent Studio
@@ -29,7 +29,7 @@ The quickest start is `npm create @jambonz/agent-harness@latest my-agent`, which
 
 | Option | Default | Meaning |
 |---|---|---|
-| `model` | `gpt-4.1-mini` | the model for every turn, unless `beforeModel` says otherwise |
+| `model` | `gpt-6-luna` | the model for every turn, unless `beforeModel` says otherwise |
 | `instructions` | | the system prompt |
 | `greeting` | | spoken when the call connects, without a model call. Without it the model greets |
 | `client` | from `OPENAI_API_KEY` and `OPENAI_BASE_URL` | `{ apiKey, baseURL, headers }` for any OpenAI-compatible chat-completions endpoint |

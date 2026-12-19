@@ -31,7 +31,7 @@ const envVars = {
   OPENAI_MODEL: {
     type: 'string',
     description: 'OpenAI model to use',
-    default: 'gpt-4.1-mini',
+    default: 'gpt-6-luna',
   },
   SYSTEM_PROMPT: {
     type: 'string',
@@ -132,7 +132,7 @@ By default, the agent verb uses speech credentials configured in the jambonz por
 ```js
 llm: {
   vendor: 'openai',
-  model: 'gpt-4.1-mini',
+  model: 'gpt-6-luna',
   auth: { apiKey: process.env.OPENAI_API_KEY },
   // ...
 }
@@ -331,7 +331,7 @@ const weatherTool = {
 session.agent({
   llm: {
     vendor: 'openai',
-    model: 'gpt-4.1-mini',
+    model: 'gpt-6-luna',
     llmOptions: {
       messages: [{ role: 'system', content: 'You are a weather assistant.' }],
       tools: [weatherTool],
@@ -421,7 +421,7 @@ svc.on('session:new', (session) => {
     tts: { vendor: 'cartesia', voice: '9626c31c-bec5-4cca-baa8-f8ba9e84c8bc' },
     llm: {
       vendor: 'openai',
-      model: 'gpt-4.1-mini',
+      model: 'gpt-6-luna',
       llmOptions: {
         messages: [{
           role: 'system',
@@ -468,7 +468,7 @@ session.on('/tool-call', async (evt) => {
 session.agent({
   llm: {
     vendor: 'openai',
-    model: 'gpt-4.1-mini',
+    model: 'gpt-6-luna',
     llmOptions: {
       tools: [search.schema, weather.schema, myTool],
     },
@@ -496,7 +496,7 @@ session
   .agent({
     llm: {
       vendor: 'openai',
-      model: 'gpt-4.1',
+      model: 'gpt-6-luna',
       llmOptions: {
         messages: [{
           role: 'system',
@@ -690,7 +690,7 @@ The `turn_end` latency breakdown helps you identify bottlenecks and optimize res
 |-------|-----------------|-----------------|
 | `stt_ms` | STT processing time | Choose low-latency STT vendors (Deepgram). Use `hints` to improve accuracy. |
 | `eot_ms` | End-of-turn detection wait | Tune Krisp `threshold` (lower = faster). Use vendors with native turn-taking. |
-| `llm_ms` | Pure LLM thinking time (tool RTT subtracted) | Use faster models (e.g., `gpt-4.1-mini`). Keep system prompts concise. Enable `earlyGeneration`. |
+| `llm_ms` | Pure LLM thinking time (tool RTT subtracted) | Use faster models (e.g., `gpt-5.4-mini` with `reasoning_effort: "none"`). Keep system prompts concise. Enable `earlyGeneration`. |
 | `tool_ms` | Total time in tool calls | Optimize tool endpoint latency. Use caching where appropriate. |
 | `tts_ms` | TTS engine latency (text → first audio) | Choose streaming-capable TTS (Cartesia, ElevenLabs, Deepgram). |
 | `preflight` | Speculative preflight result | Enable `earlyGeneration` (with Flux, also set `eagerEotThreshold`). Monitor hit rate — high miss rates may indicate the threshold is too aggressive. |

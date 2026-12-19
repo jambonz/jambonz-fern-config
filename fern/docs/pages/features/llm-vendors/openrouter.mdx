@@ -58,7 +58,7 @@ The portal's model dropdown lists OpenRouter's live catalog of text models. Any 
 | `anthropic/claude-haiku-5.5` | Fast, strong instruction following and tool calls |
 | `anthropic/claude-sonnet-5.5` | Stronger reasoning, higher latency and cost |
 | `openai/gpt-5.4-mini` | Fast, reliable tool calls |
-| `openai/gpt-4.1-mini` | Low latency, no reasoning step |
+| `openai/gpt-6-luna` | OpenAI's current generation |
 | `google/gemini-3.5-flash` | Fast, long context |
 | `meta-llama/llama-3.3-70b-instruct` | Open-weight; pair with latency routing (below) |
 
@@ -86,7 +86,7 @@ llm: {
         data_collection: 'deny',  // skip hosts that store or train on prompts
         require_parameters: true, // only hosts that support every parameter sent, such as tools
       },
-      models: ['openai/gpt-4.1-mini', 'google/gemini-3.5-flash'], // fallbacks if the primary model fails
+      models: ['openai/gpt-6-luna', 'google/gemini-3.5-flash'], // fallbacks if the primary model fails
     },
   },
 }

@@ -145,8 +145,8 @@ anything else you add is kept as given. Up to 16 KB; do not put caller secrets i
     { "name": "router", "ms": 310 }
   ],
   "model_calls": [
-    { "model": "gpt-4.1-mini", "purpose": "router", "input_tokens": 812, "output_tokens": 14, "ms": 310 },
-    { "model": "gpt-4.1", "purpose": "reply", "input_tokens": 2240, "output_tokens": 61, "first_token_ms": 420, "ms": 900 }
+    { "model": "gpt-5.4-mini", "purpose": "router", "input_tokens": 812, "output_tokens": 14, "ms": 310 },
+    { "model": "gpt-6-luna", "purpose": "reply", "input_tokens": 2240, "output_tokens": 61, "first_token_ms": 420, "ms": 900 }
   ],
   "own_tools": [{ "name": "lookup_account", "ok": true, "ms": 220 }],
   "flags": ["identity_verified"],
@@ -191,7 +191,7 @@ wss.on('connection', (ws) => {
         history.push({ role: 'user', content: text });
         const reply_id = `r${msg.turn_id}`;
         const said = { role: 'assistant', content: '' };
-        const stream = await model.chat.completions.create({ model: 'gpt-4.1-mini', messages: history, stream: true });
+        const stream = await model.chat.completions.create({ model: 'gpt-6-luna', messages: history, stream: true });
         history.push(said);                       // filled in as it streams
         replies.set(reply_id, said);
         for await (const chunk of stream) {

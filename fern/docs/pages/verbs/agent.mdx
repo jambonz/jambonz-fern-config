@@ -17,7 +17,7 @@ session
     },
     llm: {
       vendor: 'openai',
-      model: 'gpt-4.1-mini',
+      model: 'gpt-6-luna',
       llmOptions: {
         messages: [
           { role: 'system', content: 'You are a helpful voice assistant.' },
@@ -124,7 +124,7 @@ For a comprehensive guide on building voice AI agents with the agent verb, see [
 </ParamField>
 
 <ParamField path="llm.model" type="string" required={true}>
-  Model name. Format is vendor-specific (e.g., `gpt-4o-mini`, `claude-haiku-4-5-20251001`, `gemini-2.5-flash`, `llama-3.3-70b-versatile`, `meta-llama/Llama-3.3-70B-Instruct`). For Azure OpenAI, this is your **deployment name**, not the model id.
+  Model name. Format is vendor-specific (e.g., `gpt-6-luna`, `claude-haiku-4-5-20251001`, `gemini-2.5-flash`, `llama-3.3-70b-versatile`, `meta-llama/Llama-3.3-70B-Instruct`). For Azure OpenAI, this is your **deployment name**, not the model id.
 </ParamField>
 
 <ParamField path="llm.label" type="string" required={false}>
@@ -156,7 +156,7 @@ For a comprehensive guide on building voice AI agents with the agent verb, see [
 </ParamField>
 
 <ParamField path="llm.llmOptions.vendorParams" type="object" required={false}>
-  Vendor-specific request parameters that jambonz has no first-class option for, passed to the vendor as-is. For example, OpenRouter's provider routing: `{ provider: { sort: 'latency' }, models: ['openai/gpt-4.1-mini'] }` (see [OpenRouter](/guides/features/bring-your-own-llm/openrouter#provider-routing)).
+  Vendor-specific request parameters that jambonz has no first-class option for, passed to the vendor as-is. For example, OpenRouter's provider routing: `{ provider: { sort: 'latency' }, models: ['openai/gpt-6-luna'] }` (see [OpenRouter](/guides/features/bring-your-own-llm/openrouter#provider-routing)).
 
   - Fields are added to the request body for OpenAI-compatible vendors (`openai`, `openrouter`, `groq`, `deepseek`, `xai`, `azure-openai`, …) and to the generation config for `google` and `vertex-gemini`. `anthropic` and `bedrock` ignore it.
   - It can only add fields. Anything jambonz sets on the request wins: `model`, messages and tools always, and max tokens and temperature when you set `maxTokens` or `temperature`.
@@ -233,7 +233,7 @@ session.agent({
   tts: { vendor: 'cartesia', voice: 'sonic-english' },
   llm: {
     vendor: 'openai',
-    model: 'gpt-4o',
+    model: 'gpt-6-luna',
     llmOptions: { systemPrompt: 'You are a helpful voice assistant.' },
     fallback: [
       { vendor: 'anthropic', model: 'claude-sonnet-4-5', label: 'backup' },
@@ -271,7 +271,7 @@ Each switch raises an LLM failure alert in the portal and is listed in the `acti
 ```json
 "llm_fallback": [
   {
-    "from": { "vendor": "openai", "model": "gpt-4o" },
+    "from": { "vendor": "openai", "model": "gpt-6-luna" },
     "to": { "vendor": "anthropic", "model": "claude-sonnet-4-5", "label": "backup" },
     "reason": "401 Incorrect API key provided"
   }
@@ -307,7 +307,7 @@ Instead of (or in addition to) defining tools inline, you can connect to externa
 ```js
 session
   .agent({
-    llm: { vendor: 'openai', model: 'gpt-4.1', llmOptions: {
+    llm: { vendor: 'openai', model: 'gpt-6-luna', llmOptions: {
       messages: [{ role: 'system', content: 'You are a sports assistant.' }],
     }},
     stt: { vendor: 'deepgram', language: 'en-US' },
@@ -334,7 +334,7 @@ session
   .agent({
     stt: { vendor: 'deepgram', language: 'en-US' },
     tts: { vendor: 'cartesia', voice: 'sonic-english' },
-    llm: { vendor: 'openai', model: 'gpt-4.1', llmOptions: {
+    llm: { vendor: 'openai', model: 'gpt-6-luna', llmOptions: {
       messages: [{ role: 'system', content: 'You are a helpful support agent.' }],
     }},
     handoff: {
@@ -380,7 +380,7 @@ Set `hangup` to let the LLM end the call on its own. The runtime injects a `hang
 ```js
 session
   .agent({
-    llm: { vendor: 'openai', model: 'gpt-4.1-mini', llmOptions: {
+    llm: { vendor: 'openai', model: 'gpt-6-luna', llmOptions: {
       messages: [{ role: 'system', content: 'You are a helpful assistant. When the caller says goodbye, call the hangup tool.' }],
     }},
     stt: { vendor: 'deepgram', language: 'en-US' },
@@ -543,8 +543,8 @@ The `eventHook` receives real-time events during the conversation. In WebSocket 
       "type": "llm_error",
       "stage": "prompt",
       "vendor": "openai",
-      "model": "gpt-4.1-mini",
-      "message": "429 Rate limit reached for gpt-4.1-mini",
+      "model": "gpt-6-luna",
+      "message": "429 Rate limit reached for gpt-6-luna",
       "retrying": true
     }
     ```
@@ -640,7 +640,7 @@ session.updateAgent({
 | HuggingFace | `huggingface` | `meta-llama/Llama-3.3-70B-Instruct`, `…:fastest` |
 | MiniMax | `minimax` | `MiniMax-M4-Highspeed`, `DeepSeek-Flash` |
 | Moonshot (Kimi) | `moonshot` | `kimi-k2-0711-preview`, `kimi-latest`, `moonshot-v1-8k` |
-| OpenAI | `openai` | `gpt-5.4-mini`, `gpt-5.4`, `gpt-5.5`, `gpt-4o-mini` |
+| OpenAI | `openai` | `gpt-5.4-mini`, `gpt-5.4`, `gpt-5.5`, `gpt-6-luna` |
 | Vertex AI — Gemini | `vertex-gemini` | `gemini-2.5-flash`, `gemini-2.5-pro` |
 | Vertex AI — Partner Models | `vertex-openai` | `meta/llama-3.3-70b-instruct-maas`, `mistral-large` |
 | Z.ai (GLM) | `zai` | `glm-4.6`, `glm-4.5-air` |
