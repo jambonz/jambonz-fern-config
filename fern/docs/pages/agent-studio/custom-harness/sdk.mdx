@@ -15,7 +15,7 @@ npm install @jambonz/sdk pino
 import { createHarness } from '@jambonz/sdk/harness';
 
 await createHarness({
-  model: 'gpt-4.1-mini',
+  model: 'gpt-6-luna',
   instructions: 'You answer calls for Acme. Keep replies to one or two short sentences.',
   greeting: 'Thanks for calling Acme. How can I help?',
   apiKey: process.env.HARNESS_SECRET, // optional: the agent's Secret in Agent Studio
@@ -29,11 +29,11 @@ The quickest start is `npm create @jambonz/agent-harness@latest my-agent`, which
 
 | Option | Default | Meaning |
 |---|---|---|
-| `model` | `gpt-4.1-mini` | the model for every turn, unless `beforeModel` says otherwise |
+| `model` | `gpt-6-luna` | the model for every turn, unless `beforeModel` says otherwise |
 | `instructions` | | the system prompt |
 | `greeting` | | spoken when the call connects, without a model call. Without it the model greets |
 | `client` | from `OPENAI_API_KEY` and `OPENAI_BASE_URL` | `{ apiKey, baseURL, headers }` for any OpenAI-compatible chat-completions endpoint |
-| `modelParams` | | extra request fields (`temperature`, `max_tokens`, ...) |
+| `modelParams` | | extra request fields (`temperature`, `max_completion_tokens`, ...) |
 | `maxToolRounds` | 5 | most model calls in one turn while the model keeps calling tools |
 | `errorReply` | | spoken when a turn fails (a model or hook error) before anything was said |
 | `apiKey` | | when set, a connection without `Authorization: Bearer <apiKey>` is refused with 401 |

@@ -121,7 +121,7 @@ const makeService = createEndpoint({
     OPENAI_MODEL: {
       type: 'string',
       description: 'LLM model to use',
-      default: 'gpt-4.1-mini',
+      default: 'gpt-6-luna',
     },
     SYSTEM_PROMPT: {
       type: 'string',
@@ -134,7 +134,7 @@ const makeService = createEndpoint({
 
 // Read values in session handler
 svc.on('session:new', (session) => {
-  const model = session.data.env_vars?.OPENAI_MODEL || 'gpt-4.1-mini';
+  const model = session.data.env_vars?.OPENAI_MODEL || 'gpt-6-luna';
   // ...
 });
 ```
