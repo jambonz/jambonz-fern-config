@@ -104,12 +104,21 @@ There are several types of endpoints that you can dial:
   url that specifies a .wav or .mp3 audio file of custom audio or ringback to play to the caller while the outbound call is ringing.
 </ParamField>
 
-<ParamField path="dtmfCapture" type="array" required={false}>
-  an array of strings that represent DTMF sequences which, when detected, will trigger a mid-call notification to the application via the configured `dtmfHook`.
+<ParamField path="dtmfCapture" type="array | object" required={false}>
+  DTMF sequences which, when detected during the bridged call, will trigger a mid-call notification to the application via the configured `dtmfHook`. Either:
+  - an array of strings, e.g. `["*2", "*3"]`: the sequences are captured on both the caller (parent) and the called (child) leg, or
+  - an object with `parentCall` and/or `childCall` arrays, to capture different sequences on each leg. A leg that is omitted is not monitored.
+
+  ```json
+  "dtmfCapture": {
+    "parentCall": ["*2"],
+    "childCall": ["#9"]
+  }
+  ```
 </ParamField>
 
 <ParamField path="dtmfHook" type="string" required={false}>
-  a webhook to call when a `dtmfCapture` entry is matched.  
+  a webhook to call when a `dtmfCapture` entry is matched. The payload carries the matched sequence in `dtmf`, plus the call details (e.g. `call_sid`) of the leg it was detected on.  
   This is a notification only -- no response is expected, and any desired actions must be carried out via the REST updateCall API.
 </ParamField>
 
