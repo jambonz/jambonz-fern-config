@@ -204,7 +204,28 @@ Uses the jambonz end-of-turn model, which runs inside the media server and liste
 
 - `threshold` — Where the decision threshold starts once the caller goes silent, from 0.0 to 1.0. The threshold then falls to 0 over 1.6 seconds of silence, so a confident end of turn is taken after 200 ms and every turn ends within 1.6 s. Default: 0.9.
 
+- `dataEntryHold` — Wait longer when the agent has just asked for a number, an address or similar. See [Data-entry hold](#data-entry-hold). Default: `true`.
+
 The shorthand `"turnDetection": "jambonz"` uses default settings.
+
+#### Data-entry hold
+
+Callers read out phone numbers, account numbers and addresses in parts, with pauses in between. Those pauses can look like the end of a turn, and the agent cuts in before the caller has finished.
+
+With jambonz turn detection, the agent waits longer when its last message asked for something callers read out in parts: a phone, account or card number, an address, an email, a spelling or a date of birth. The media server decides this from the text of the agent's message. On those turns the threshold stays at its starting value instead of falling, and the turn ends after 1.6 seconds of silence. The agent replies about a second later than usual on those turns; other turns are not affected.
+
+The hold is on by default and needs no changes to your prompt. It currently works for English only; calls in other languages behave as if it were off. To turn it off:
+
+```json
+{
+  "turnDetection": {
+    "mode": "jambonz",
+    "dataEntryHold": false
+  }
+}
+```
+
+A turn that was held has `"turn_detection_hold": true` in its [turn_end event](#event-handling).
 
 <Note>
 The jambonz model does not predict interruptions. With `bargeIn.strategy: "interruptPrediction"` the agent logs a warning and uses VAD barge-in instead.

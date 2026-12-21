@@ -208,11 +208,13 @@ For a comprehensive guide on building voice AI agents with the agent verb, see [
   As a string:
   - `"stt"` — Uses the STT vendor's native end-of-utterance signal. For most vendors this is silence-based. Vendors with smarter built-in turn detection (deepgramflux, assemblyai, speechmatics) always use their native detection regardless of this setting.
   - `"krisp"` — Uses the Krisp acoustic end-of-turn model, which analyzes speech patterns rather than just silence.
+  - `"jambonz"` — Uses the jambonz end-of-turn model, which runs inside the media server and needs no vendor key.
 
-  As an object (Krisp only):
-  - `mode` — `"krisp"` (required)
-  - `threshold` — Confidence threshold 0.0–1.0. Lower values trigger earlier turn transitions. Default: 0.5.
-  - `model` — Optional Krisp model name override.
+  As an object:
+  - `mode` — `"krisp"` or `"jambonz"` (required)
+  - `threshold` — Confidence threshold 0.0–1.0. Lower values trigger earlier turn transitions. Default: 0.5 for Krisp. For jambonz it is where the threshold starts when the caller goes silent, before falling to 0 over 1.6 seconds; default 0.9.
+  - `model` — Optional Krisp model name override (Krisp only).
+  - `dataEntryHold` — jambonz only. Wait longer before ending the caller's turn when the agent has just asked for a number, an address or similar. English only for now. Default: `true`. See [Data-entry hold](/guides/features/voice-agents#data-entry-hold).
 </ParamField>
 
 <Warning title="Krisp Licensing for Self-Hosted Systems">
@@ -444,6 +446,8 @@ The `eventHook` receives real-time events during the conversation. In WebSocket 
     - `tool_ms` — Total time spent in tool calls
     - `tts_ms` — TTS engine latency (text sent → first audio received)
     - `preflight` — Early generation metrics: `result` (`hit`, `miss`, or `pending`) and `tokens` buffered on a hit
+
+    **`turn_detection_hold`** — `true` when jambonz turn detection held this turn open longer because the agent's previous message asked for a number, an address or similar (see [Data-entry hold](/guides/features/voice-agents#data-entry-hold)). Absent otherwise.
 
     **Timing fields** (epoch milliseconds, at the top level of the event):
     - `caller_started_at` — when the caller began speaking in this turn; absent when the caller did not speak (for example the greeting)
