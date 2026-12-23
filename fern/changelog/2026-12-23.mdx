@@ -1,0 +1,102 @@
+<Card title="11.1.27" icon="regular crown" iconPosition="left">
+jambonz Commercial 11.1.27
+</Card>
+
+**11.1.27** makes voice agents reply sooner after the caller stops speaking, gives callers more
+time when they are reading out data, removes two seconds of silence ahead of uncached
+[say](/verbs/verbs/say) prompts, and moves rtpengine to 26.0.1. It covers everything since
+11.1.23. In-portal upgrades are now available for arm64 minis as well as amd64.
+
+#### New Features & Improvements
+
+1. **Faster end of turn** — when Krisp or jambonz turn detection ends the caller's turn, the
+   [agent](/verbs/verbs/agent) now asks the speech vendor for its final transcript straight away
+   instead of waiting for the vendor's own endpointing. This applies to Deepgram, AssemblyAI,
+   Cartesia, Soniox and Speechmatics.
+2. **Data-entry hold** — with jambonz turn detection, the agent waits longer before ending the
+   caller's turn when its last reply asked for something like a phone number or an address. It is
+   on by default; set `turnDetection.dataEntryHold` to `false` to turn it off.
+3. **Deepgram defaults to nova-3** — when neither the application nor the speech credential names
+   a model, nova-3 is used instead of nova-2. The earlier default is kept where nova-3 does not
+   support the request, such as some languages and explicit `keywords`, and for custom endpoints.
+4. **Deepgram Flux v1.5** — the Flux models are listed in the portal, and the recognizer language
+   is sent as a hint to the multilingual Flux models.
+5. **OpenAI GPT-5 and GPT-6 models for `turnGate`** — the agent runs these models with reasoning
+   off where the model allows it. Previously they could return nothing, so `turnGate` had no
+   effect.
+6. **Krisp** — updated to the 9.20 SDK.
+
+#### Bug Fixes
+
+- **Silence before speech** — every uncached [say](/verbs/verbs/say) played about two seconds of
+  silence before the audio started, with any vendor.
+- **Agent stopped after noise** — when background noise cut the agent off and no words followed,
+  the agent waited for the no-response timer. It now carries on.
+- **Agent ended after a slow tool call** — if the caller spoke, or the application sent a new
+  prompt, while a tool call had no result yet, the LLM vendor rejected the conversation and the
+  agent ended.
+- **TTS error on replies with no text** — an agent reply that only called tools could produce a
+  `tts_error` with some streaming vendors.
+- **Krisp with a rejected API key** — turn taking stopped working silently when Krisp rejected the
+  key. New Krisp sessions are now refused, so the agent falls back to its standard barge-in.
+- **DTMF strings** — the [dtmf](/verbs/verbs/dtmf) verb sent nothing if the string contained a
+  character that is not a digit. `w` and `W` are now pauses, and other characters are skipped.
+- **`dtmfCapture` on dial** — with the object form, `parentCall` patterns on the
+  [dial](/verbs/verbs/dial) verb watched the wrong call leg.
+- **Azure language identification** — Azure speech recognition with alternative languages now uses
+  the conversation endpoint.
+- **SIP** — calls that start without SDP are released correctly if they are never acknowledged or
+  are hung up early; malformed INVITEs are rejected with 400 instead of stopping the inbound app;
+  a re-INVITE with no common codec is answered 488 instead of 500; and SDP with a negative session
+  id or version is accepted.
+- **Outbound calls** — the caller now always gets a final response when call setup fails, and a
+  cancel that crosses a late answer is recorded as abandoned instead of failed.
+
+#### Security
+
+- Least cost routing routes and carriers can only be changed by the account that owns them.
+- The application environment lookup in the API no longer sends requests to private network
+  addresses when private egress is blocked.
+- The portal's web server sends headers that prevent it from being loaded in a frame on another
+  site.
+- Carrier passwords, webhook secrets and agent conversation text are no longer written to logs at
+  the info level.
+
+#### Upgrading
+
+There are no database schema changes since 11.1.23.
+
+Calls in progress are dropped while components restart, so run the in-portal upgrade when the
+system is quiet. Allow about five minutes. The portal and API can return 502 errors for up to about
+30 seconds at the end while the applications restart.
+
+#### Component Versions
+
+| Component | 11.1.23 | 11.1.27 |
+|---|---|---|
+| jambonz | 11.1.23 | **11.1.27** |
+| mediajam | 0.5.34 | **0.5.40** |
+| drachtio | 10.1.16 | 10.1.16 |
+| rtpengine | 14.1.1.8-jambonz16 | **26.0.1.32-jambonz1** |
+| jambonz OSS (sbc-*) | 0.9.17 | **0.9.18** |
+| upload-recordings | 2.0.6 | 2.0.6 |
+| monitoring-agent | 10.2.3 | 10.2.3 |
+| pcap-server | 1.0.5 | 1.0.5 |
+| heplify-server | 1.0.5 | 1.0.5 |
+
+#### Availability
+
+Images for all nine server types are public, for amd64 and arm64:
+
+- **AWS** — AMIs and their snapshots in 30 regions.
+- **GCP** — images in the `drachtio-cpaas` project, which are global. The `terraform/gcp` examples
+  for mini, medium and large point at them.
+- **Azure** — gallery image version 11.1.27 in the community gallery
+  `jambonz-8962e4f5-da0f-41ee-b094-8680ad38d302`, replicated to 30 regions (29 for arm64). The
+  `terraform/azure` modules default to 11.1.27.
+
+In-portal upgrade to 11.1.27 is available for image-based minis (Debian 12, amd64 and arm64)
+running 11.1.11, 11.1.17, 11.1.22 or 11.1.23. The updater upgrades itself to 11.1.27 first.
+
+The 11.1.27 Debian packages are not yet in the `bookworm` distribution of the jambonz apt
+repository.
