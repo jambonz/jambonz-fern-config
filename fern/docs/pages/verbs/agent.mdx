@@ -502,8 +502,6 @@ The `eventHook` receives real-time events during the conversation. In WebSocket 
     - `spoken_text` — everything spoken so far in this stretch of speech. Replace the previous text with it. It starts again when the assistant speaks again, for example after a tool call.
     - `spoken_estimated` — `false` when the position comes from the TTS vendor's word timing; `true` when it is estimated from playout time because the vendor reports none
 
-    `toolFiller` phrases are not reported.
-
     <Note>
       `user_transcript_interim` and `agent_speech_progress` are sent often, several times a second while someone is talking. Over HTTP each one is a separate POST and they can arrive out of order, so a WebSocket application is the better fit for a live transcript.
     </Note>
