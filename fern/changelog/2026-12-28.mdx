@@ -1,0 +1,79 @@
+<Card title="11.1.28" icon="regular crown" iconPosition="left">
+jambonz Commercial 11.1.28
+</Card>
+
+**11.1.28** fixes a media server crash when more than one call used Krisp noise isolation, makes the
+jambonz models the default for noise isolation, turn-taking and interrupt prediction, and lets an
+agent carry on when the caller only returns its greeting. It covers everything since 11.1.27.
+If you run 11.1.27 with Krisp noise isolation, we recommend upgrading.
+
+#### New Features & Improvements
+
+1. **jambonz models are the default** — noise isolation that names no vendor now uses the jambonz
+   model instead of Krisp. So do `turnTaking` in the [config](/verbs/verbs/config) verb, and, in the
+   [agent](/verbs/verbs/agent) verb, `turnGate` with no `turnDetection` and the
+   `interruptPrediction` barge-in strategy, which first follows the vendor set in `turnDetection`.
+   Applications that name `krisp` keep using Krisp. The jambonz models need no Krisp license.
+2. **Greetings do not interrupt the agent** — at the start of a call, a caller who only says
+   something like "hello" or "buenos días" while the agent is speaking no longer cuts it off. This
+   applies to `vad` barge-in, in Arabic, English, French, Italian, Portuguese and Spanish. It is on
+   by default; set `JAMBONES_AGENT_GREETING_RULE=0` on the feature server to turn it off.
+3. **Lower CPU use** — drachtio uses less CPU when handling SIP traffic, and `rnnoise` noise
+   isolation in mediajam is faster.
+4. **Portal sign-in** — users can sign in with their email address as well as their user name.
+5. **drachtio logging** — new SBC and mini images log at `error` instead of `info`. License events are still
+   logged at that level.
+
+#### Bug Fixes
+
+- **Krisp noise isolation crash** — in 11.1.27, the media server could crash, dropping its calls,
+  when two calls used Krisp noise isolation at the same time. Krisp is back on the 9.17 SDK.
+- **Speech lost over an uninterruptible reply** — with `krisp` or `jambonz` turn detection, what the
+  caller said while the [agent](/verbs/verbs/agent) could not be interrupted was dropped. It is now
+  answered when the reply ends. One- and two-word utterances are still ignored.
+- **Silent call after a redirect** — a call could go silent until the caller hung up when a
+  WebSocket application redirected to an HTTP URL before acknowledging a verb's `actionHook`.
+- **drachtio crash on SUBSCRIBE** — drachtio could crash when proxying a SUBSCRIBE from a WebRTC
+  client.
+- **jambonz models on RHEL** — the mediajam RPM now includes the jambonz models.
+- **Portal delete buttons** — they no longer look disabled.
+
+#### Security
+
+This release includes several security enhancements.
+
+#### Upgrading
+
+There are no database schema changes since 11.1.27.
+
+If an application sets a `turnTaking` threshold without naming a vendor, that number now goes to
+the jambonz model, which uses a different scale. Name `krisp` to keep the earlier behavior, or
+remove the threshold to use the jambonz default of 0.9.
+
+#### Component Versions
+
+| Component | 11.1.27 | 11.1.28 |
+|---|---|---|
+| jambonz | 11.1.27 | **11.1.28** |
+| mediajam | 0.5.40 | **0.5.42** |
+| drachtio | 10.1.16 | **10.1.18** |
+| rtpengine | 26.0.1.32-jambonz1 | 26.0.1.32-jambonz1 |
+| jambonz OSS (sbc-*) | 0.9.18 | 0.9.18 |
+| upload-recordings | 2.0.6 | 2.0.6 |
+| monitoring-agent | 10.2.3 | 10.2.3 |
+| pcap-server | 1.0.5 | 1.0.5 |
+| heplify-server | 1.0.5 | 1.0.5 |
+
+#### Availability
+
+Images for all nine server types are public, for amd64 and arm64:
+
+- **AWS** — AMIs and their snapshots in 30 regions.
+- **GCP** — images in the `drachtio-cpaas` project, which are global. The `terraform/gcp` examples
+  for mini, medium and large point at them.
+- **Azure** — gallery image version 11.1.28 in the community gallery
+  `jambonz-8962e4f5-da0f-41ee-b094-8680ad38d302`, replicated to 30 regions (29 for arm64). The
+  `terraform/azure` modules default to 11.1.28.
+
+The 11.1.28 Debian packages are in the `bookworm` distribution of the jambonz apt repository, for
+amd64 and arm64.
