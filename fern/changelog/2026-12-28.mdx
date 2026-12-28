@@ -46,6 +46,9 @@ This release includes several security enhancements.
 
 There are no database schema changes since 11.1.27.
 
+Calls in progress are dropped while components restart, so run the in-portal upgrade when the
+system is quiet. Allow about five minutes.
+
 If an application sets a `turnTaking` threshold without naming a vendor, that number now goes to
 the jambonz model, which uses a different scale. Name `krisp` to keep the earlier behavior, or
 remove the threshold to use the jambonz default of 0.9.
@@ -74,6 +77,9 @@ Images for all nine server types are public, for amd64 and arm64:
 - **Azure** — gallery image version 11.1.28 in the community gallery
   `jambonz-8962e4f5-da0f-41ee-b094-8680ad38d302`, replicated to 30 regions (29 for arm64). The
   `terraform/azure` modules default to 11.1.28.
+
+In-portal upgrade to 11.1.28 is available for image-based minis (Debian 12, amd64 and arm64)
+running 11.1.11, 11.1.17, 11.1.22, 11.1.23 or 11.1.27. The updater upgrades itself first.
 
 The 11.1.28 Debian packages are in the `bookworm` distribution of the jambonz apt repository, for
 amd64 and arm64.
