@@ -91,7 +91,9 @@ The call is matched by the number it comes from, so call from the number you ent
 
 While the call runs, the panel shows each event as it happens, with the time since the call started:
 
-- what the caller said, and what the agent said
+- what the caller says, word by word while they talk (with a speech-to-text vendor that has interim results), then
+  the final transcript
+- what the agent says, as it is spoken; if the caller interrupts, the part they did not hear is greyed out
 - each tool call, with its name, whether it succeeded and how long it took (for example `lookup_order · ok · 412 ms`)
 - **caller interrupted** when the caller talks over the agent
 - **No response from caller · reprompted** when the caller is silent
