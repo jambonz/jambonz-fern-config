@@ -1032,7 +1032,7 @@ Put function tools in `session_update.delegation.responses.tools` with `delegati
 
 MCP tools and the handoff and hangup tools are added for you, also when you set no `delegation`, and are listed in your `delegation_instructions` if you write your own. They cannot be combined with `delegation.type: 'CLIENT'`, which has no function calls; the verb is rejected.
 
-Before a transfer or a hangup, jambonz lets the agent finish what it is saying (8 seconds at most). If the caller speaks up in that time, the call goes on, and the agent can ask for the hangup or transfer again later.
+Before a transfer or a hangup, jambonz lets the agent finish what it is saying (8 seconds at most). If the caller speaks up in that time, jambonz calls the hangup or transfer off and tells the agent, which can request it again if the caller still wants it.
 
 ### Client delegation
 
