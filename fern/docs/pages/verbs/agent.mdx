@@ -89,7 +89,11 @@ For a comprehensive guide on building voice AI agents with the agent verb, see [
 </ParamField>
 
 <ParamField path="eventHook" type="string" required={false}>
-  A webhook invoked for agent events. Receives event types: `user_transcript`, `llm_response`, `user_interruption`, `turn_end`, `history_summarized`, `overlapping_speech`, `interrupt_prediction_ignored`, `no_response_timeout` and `llm_error`. See [eventHook Events](#eventhook-events) below.
+  A webhook invoked for agent events. Receives event types: `user_transcript_interim`, `user_transcript`, `llm_response`, `agent_speech_progress`, `user_interruption`, `turn_end`, `history_summarized`, `overlapping_speech`, `interrupt_prediction_ignored`, `no_response_timeout` and `llm_error`. See [eventHook Events](#eventhook-events) below.
+</ParamField>
+
+<ParamField path="liveTranscript" type="boolean" required={false} default="false">
+  Set to `true` to also send `user_transcript_interim` and `agent_speech_progress` to the `eventHook`, for a live transcript of both sides. They are sent several times a second while someone is talking, so they are off by default.
 </ParamField>
 
 <ParamField path="greeting" type="boolean | string" required={false} default="true">
@@ -450,6 +454,22 @@ The `eventHook` receives real-time events during the conversation. In WebSocket 
     - `agent_started_at` — when the agent began speaking in this turn; absent when the agent did not speak
   </Accordion>
 
+  <Accordion title="user_transcript_interim">
+    Sent only with `liveTranscript: true`, while the caller is speaking, each time the recognized words change. Use it to show a live transcript.
+
+    ```json
+    {
+      "type": "user_transcript_interim",
+      "transcript": "What's the weather in"
+    }
+    ```
+
+    - `transcript` — everything recognized so far in the current utterance. Replace the previous interim text with it; do not append.
+    - Words may still change. `user_transcript` carries the final text.
+    - Speech that does not become a turn, such as an "okay" over the assistant's reply, is not followed by a `user_transcript`.
+    - It needs a speech vendor that has interim results. With `liveTranscript: true` the agent asks the vendor for them, unless `stt.interim` is `false`. With OpenAI, use the `gpt-live-transcribe` model: the default `gpt-transcribe` only sends text after the caller stops speaking.
+  </Accordion>
+
   <Accordion title="user_transcript">
     Sent when the user's final transcript is available.
 
@@ -470,6 +490,25 @@ The `eventHook` receives real-time events during the conversation. In WebSocket 
       "response": "The current temperature in Portland is 52°F."
     }
     ```
+  </Accordion>
+
+  <Accordion title="agent_speech_progress">
+    Sent only with `liveTranscript: true`, while the assistant is speaking, each time the caller has heard more words of the reply.
+
+    ```json
+    {
+      "type": "agent_speech_progress",
+      "spoken_text": "The current temperature in",
+      "spoken_estimated": false
+    }
+    ```
+
+    - `spoken_text` — everything spoken so far in this stretch of speech. Replace the previous text with it. It starts again when the assistant speaks again, for example after a tool call.
+    - `spoken_estimated` — `false` when the position comes from the TTS vendor's word timing; `true` when it is estimated from playout time because the vendor reports none
+
+    <Note>
+      `user_transcript_interim` and `agent_speech_progress` are sent often, several times a second while someone is talking. Over HTTP each one is a separate POST and they can arrive out of order, so a WebSocket application is the better fit for a live transcript.
+    </Note>
   </Accordion>
 
   <Accordion title="user_interruption">
