@@ -143,6 +143,7 @@ The following LLMs are currently supported:
 - Azure OpenAI Realtime
 - Azure Voice Live
 - Amazon Nova Sonic (Amazon Bedrock)
+- Meta Muse Realtime Voice
 
 ## OpenAI Realtime
 
@@ -966,6 +967,93 @@ Caller audio is sent to Phonic as 16 kHz pcm16 and Phonic's speech is received a
 
 A caller who starts talking before the session is up (for example during a `pause` before the `llm` verb) may not be heard: Phonic needs to hear the start of an utterance, and the media server can only send what arrives once the verb has started. The caller is heard normally from their next sentence.
 
+## Meta Muse Realtime Voice
+
+Set `vendor: 'meta'` to use [Muse Realtime Voice](https://dev.meta.ai/docs/muse-realtime-voice), Meta's speech-to-speech model. It listens to the caller, decides when the caller has finished, and answers in its own voice. A separate Meta text model runs your tools in the background. This vendor requires the mediajam media server.
+
+```js
+session.llm({
+  vendor: 'meta',
+  model: 'muse-realtime-voice-1.0',
+  auth: {apiKey: process.env.META_API_KEY},
+  actionHook: '/final',
+  eventHook: '/event',
+  toolHook: '/toolCall',
+  llmOptions: {
+    session_update: {
+      instructions: 'You answer the phone for Juniper Cafe. Keep answers short.',
+      audio: {output: {voice: 'rain'}},
+      delegation: {
+        type: 'RESPONSES',
+        responses: {
+          tools: [{
+            type: 'function',
+            name: 'get_hours',
+            description: 'Opening hours for a given day',
+            parameters: {
+              type: 'object',
+              properties: {day: {type: 'string'}},
+              required: ['day']
+            }
+          }]
+        }
+      }
+    },
+    response_create: {instructions: 'Greet the caller and ask how you can help.'}
+  }
+});
+```
+
+### Authentication
+
+`auth.apiKey` is a Meta Model API key. Leave `auth` out to use the account's Meta Muse Realtime Voice credential (LLM Services, Speech-to-speech), chosen by `label`. It is separate from a Meta credential for text models or speech recognition.
+
+### Model selection
+
+`model` is optional and defaults to `muse-realtime-voice-1.0`.
+
+### llmOptions
+
+<ParamField path="llmOptions.session_update" type="object" required={false}>
+  Meta's `session` object, sent once when the session opens: `instructions`, `audio.output.voice`, `audio.input.turn_detection`, `delegation`, `preseeded_history`, `max_output_tokens`, `safety_identifier` and the rest. Meta does not let a session's settings change during the call. A voice name Meta does not know gives the default voice, `jade`, not an error.
+</ParamField>
+
+<ParamField path="llmOptions.response_create" type="object" required={false}>
+  Makes the agent speak first. `instructions` says what the opening line should be. Without `response_create` the agent waits for the caller.
+</ParamField>
+
+### Turn taking
+
+Meta detects the end of the caller's turn. To change how long it waits after the caller goes quiet, set `session_update.audio.input.turn_detection` to `{create_response: true, vad_settings: {type: 'native_vad', endpointing_delay_ms: 600}}`; the delay is `200`, `400`, `600`, `800` or `1000`. When the caller interrupts, jambonz stops the agent's audio.
+
+### Tool calls
+
+Put function tools in `session_update.delegation.responses.tools` with `delegation.type: 'RESPONSES'`. `delegation.responses.model` is optional; without it Meta picks the model that runs the tools. When the agent calls one, jambonz calls your `toolHook` with `tool_call_id`, `name` and `args`. Reply with a JSON object; it is returned to Meta as the tool's output. If no `toolHook` is configured, or the request to it fails, jambonz answers the call with an error. A websocket application must always send the tool's result.
+
+MCP tools and the handoff and hangup tools are added for you, also when you set no `delegation`, and are listed in your `delegation_instructions` if you write your own. They cannot be combined with `delegation.type: 'CLIENT'`, which has no function calls; the verb is rejected.
+
+Before a transfer or a hangup, jambonz lets the agent finish what it is saying (8 seconds at most). If the caller speaks up in that time and Meta drops the request, the call goes on.
+
+### Client delegation
+
+With `delegation: {type: 'CLIENT'}` Meta only tells your application that the agent needs help: the `eventHook` receives `conversation.delegation.created` with a `delegation_id`. Answer through `llm:update` with a `conversation.item.create` that carries the `delegation_id`, as described in [Meta's guide](https://dev.meta.ai/docs/muse-realtime-voice), then a `response.create`.
+
+### Events
+
+The `eventHook` receives Meta's events as Meta sends them, with their fields inside `message`: `session.created`, `input_audio_buffer.speech_started`, `input_audio_buffer.speech_stopped`, `conversation.item.input_audio_transcription.completed` (the caller's words, in `message.transcript`), `response.created`, `response.output_audio_transcript.delta` and `.done` (the agent's words), `response.done`, `delegation.tool_call`, `delegation.response.done`, `safety_violation`, `error` and others. The agent's audio is not forwarded, and the copy of the caller's audio that Meta puts in `conversation.item.added` and `conversation.item.done` is removed. jambonz adds `output_audio.playback_started` / `output_audio.playback_stopped`, and, when `events` asks for them, the turn events `user_transcript`, `llm_response`, `user_interruption` and `turn_end`. Filter with `events` using these names.
+
+### Updating the conversation mid-call
+
+Send `llm:update` with one of Meta's client events: `conversation.item.create`, `response.create`, `response.cancel`, `input_audio_buffer.commit` (only with manual endpointing) or `delegation.item.create` (a tool result). Send either Meta's own form, `{type, message: {...}}`, or the fields next to `type`; jambonz adds the `message` wrapper.
+
+### How the session ends
+
+A key or a configuration Meta refuses ends the verb at once with `completion_reason: 'session refused'` and Meta's reason in `error`. Meta ends a session after 60 minutes.
+
+### Audio format
+
+Audio is 24 kHz pcm16 in both directions. jambonz sets both formats, so `audio.input.format` and `audio.output.format` in `session_update` are overridden.
+
 ## ElevenLabs Agents
 
 Set `vendor: 'elevenlabs'` to connect the caller to an [ElevenLabs agent](https://elevenlabs.io/docs/eleven-agents). The agent's prompt, voice and tools are configured in ElevenLabs, so `model` is not used. Identify the agent with `auth.agent_id`; add `auth.api_key` to connect with a signed URL, which ElevenLabs requires when the agent has authentication enabled.
@@ -1309,7 +1397,7 @@ than silently leaving the caller with no way to reach a human — see [OpenAI GP
 
 ## Built-in Hangup Tool
 
-Set `hangup` to let the model end the call on its own. The runtime injects a `hangup` tool into the model's toolset; you do not define it in `llmOptions` and you do not handle it in your `toolHook` — the runtime intercepts the call, hangs up, and ends the llm verb. This works the same way across every supported s2s vendor (OpenAI, Deepgram Voice Agent, Ultravox, ElevenLabs, Google Gemini Live, AssemblyAI, xAI Voice Agent, Azure Voice Live, OpenAI GPT Live — the last requires `delegation.type: 'responses'`).
+Set `hangup` to let the model end the call on its own. The runtime injects a `hangup` tool into the model's toolset; you do not define it in `llmOptions` and you do not handle it in your `toolHook` — the runtime intercepts the call, hangs up, and ends the llm verb. This works the same way across every supported s2s vendor (OpenAI, Deepgram Voice Agent, Ultravox, ElevenLabs, Google Gemini Live, AssemblyAI, xAI Voice Agent, Azure Voice Live, Meta Muse Realtime Voice, OpenAI GPT Live — the last requires `delegation.type: 'responses'`).
 
 ```js
 session.llm({
