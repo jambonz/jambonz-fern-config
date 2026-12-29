@@ -1028,11 +1028,11 @@ Meta detects the end of the caller's turn. To change how long it waits after the
 
 ### Tool calls
 
-Put function tools in `session_update.delegation.responses.tools` with `delegation.type: 'RESPONSES'`. `delegation.responses.model` is optional; without it Meta picks the model that runs the tools. When the agent calls one, jambonz calls your `toolHook` with `tool_call_id`, `name` and `args`. Reply with a JSON object; it is returned to Meta as the tool's output. If no `toolHook` is configured, or the request to it fails, jambonz answers the call with an error. A websocket application must always send the tool's result.
+Put function tools in `session_update.delegation.responses.tools` with `delegation.type: 'RESPONSES'`. `delegation.responses.model` is optional; without it Meta picks the model that runs the tools. When the agent calls one, jambonz calls your `toolHook` with `tool_call_id`, `name` and `args`. Reply with a JSON object; it is returned to Meta as the tool's output. If its only field is `result` or `output`, Meta gets that field's value. If no `toolHook` is configured, or the request to it fails, jambonz answers the call with an error. A websocket application must always send the tool's result.
 
 MCP tools and the handoff and hangup tools are added for you, also when you set no `delegation`, and are listed in your `delegation_instructions` if you write your own. They cannot be combined with `delegation.type: 'CLIENT'`, which has no function calls; the verb is rejected.
 
-Before a transfer or a hangup, jambonz lets the agent finish what it is saying (8 seconds at most). If the caller speaks up in that time and Meta drops the request, the call goes on.
+Before a transfer or a hangup, jambonz lets the agent finish what it is saying (8 seconds at most). If the caller speaks up in that time, the call goes on, and the agent can ask for the hangup or transfer again later.
 
 ### Client delegation
 
@@ -1044,7 +1044,7 @@ The `eventHook` receives Meta's events as Meta sends them, with their fields ins
 
 ### Updating the conversation mid-call
 
-Send `llm:update` with one of Meta's client events: `conversation.item.create`, `response.create`, `response.cancel`, `input_audio_buffer.commit` (only with manual endpointing) or `delegation.item.create` (a tool result). Send either Meta's own form, `{type, message: {...}}`, or the fields next to `type`; jambonz adds the `message` wrapper.
+Send `llm:update` with one of Meta's client events: `conversation.item.create`, `response.create`, `response.cancel`, `input_audio_buffer.commit` (only with manual endpointing) or `delegation.item.create` (a tool result). Send either Meta's own form, `{type, message: {...}}`, or the fields next to `type`; jambonz adds the `message` wrapper. Meta refuses a `conversation.item.create` whose text is longer than 1,024 tokens, and the session goes on.
 
 ### How the session ends
 
