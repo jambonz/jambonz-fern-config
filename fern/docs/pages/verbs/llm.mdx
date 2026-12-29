@@ -1044,7 +1044,7 @@ The `eventHook` receives Meta's events as Meta sends them, with their fields ins
 
 ### Updating the conversation mid-call
 
-Send `llm:update` with one of Meta's client events: `conversation.item.create`, `response.create`, `response.cancel`, `input_audio_buffer.commit` (only with manual endpointing) or `delegation.item.create` (a tool result). Send either Meta's own form, `{type, message: {...}}`, or the fields next to `type`; jambonz adds the `message` wrapper. Meta refuses a `conversation.item.create` whose text is longer than 1,024 tokens, and the session goes on.
+Send `llm:update` with one of Meta's client events: `conversation.item.create`, `response.create`, `response.cancel`, `input_audio_buffer.commit` (only with manual endpointing) or `delegation.item.create` (a tool result). Send either Meta's own form, `{type, message: {...}}`, or the fields next to `type`; jambonz adds the `message` wrapper. Meta refuses a `conversation.item.create` whose text is longer than 1,024 tokens, and the session goes on. `response_create.instructions` is sent the same way, so the limit applies to it too.
 
 ### How the session ends
 
