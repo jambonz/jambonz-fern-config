@@ -621,6 +621,8 @@ navigation:
         contents:
           - page: 3CX
             path: ./docs/pages/telephony/3cx.mdx
+          - page: KAT Cloud (Korea)
+            path: ./docs/pages/telephony/kat-cloud.mdx
           - page: Vonage
             path: ./docs/pages/telephony/vonage.mdx
           - page: WhatsApp
