@@ -31,6 +31,10 @@ ElevenLabs tuning is passed in `synthesizer.options`. Most of it lives under a n
   Latency optimisation level. Defaults to `3`. Higher values reduce time-to-first-audio, trading off some quality — `0` disables the optimisation entirely.
 </ParamField>
 
+<ParamField path="language_code" type="string" required={false}>
+  The language ElevenLabs should speak, as a bare code such as `es` or `ca`. A region is dropped, so `es-ES` is sent as `es`. Without it, most models detect the language from the text, which can go wrong on short phrases and on languages that are close to each other, such as Catalan and Spanish. ElevenLabs refuses a code the model does not support and the call plays no audio, so set only a code your model accepts. Catalan, for example, is available on the `eleven_v3` and `eleven_v4` models only.
+</ParamField>
+
 <ParamField path="pronunciation_dictionary_locators" type="array" required={false}>
   Pronunciation dictionaries to apply, in ElevenLabs' locator form.
 </ParamField>
